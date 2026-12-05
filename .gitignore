@@ -1,0 +1,40 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+.vite/
+.turbo/
+*.tsbuildinfo
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Local storage & Docker volumes
+docker-data/
+storage/
+uploads/
+tmp/
+
+# iOS / Xcode / XcodeGen
+apps/ios/*.xcodeproj/
+apps/ios/*.xcworkspace/
+apps/ios/DerivedData/
+apps/ios/build/
+*.ipa
+*.app
+*.dSYM.zip
+xcuserdata/
+.DS_Store
+
+# OS & IDEs
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

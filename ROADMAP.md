@@ -1,0 +1,88 @@
+# Roadmap del Proyecto — LidarMapper
+
+## Resumen Ejecutivo
+Construir una plataforma completa de mapeo 3D compuesta por:
+1. **App nativa iOS (`apps/ios`)** en Swift (`SwiftUI` + `ARKit` + `RealityKit` + `CoreLocation`) que utiliza el escáner LiDAR del iPhone para capturar mallas 3D con color/textura, georreferenciarlas y enviarlas (con soporte de cola offline) a un servidor propio por **LAN o Tailscale**. Compilada en la nube mediante **GitHub Actions (`macos-15`)** y **XcodeGen** en formato `.ipa` sin firma para instalar desde Windows con **Sideloadly / AltStore / SideStore**.
+2. **Servidor web (`apps/api`)** en TypeScript (**Fastify + Prisma + PostgreSQL 16 + MinIO**) con autenticación JWT, validación/procesamiento GLB (`@gltf-transform`), almacenamiento de modelos 3D, mediciones y anotaciones con fotos adjuntas.
+3. **Plataforma web (`apps/web`)** en **React + Vite + Three.js (`@react-three/fiber` + `three-mesh-bvh`) + MapLibre GL JS** con visor 3D (órbita y primera persona), mediciones de distancia y área, anotaciones/POIs 3D y mapa 2D GPS.
+
+---
+
+## Fase 0 — Cimientos, Monorepo e Infraestructura Docker
+**Objetivo:** Tener la estructura del monorepo, documentación, repositorio Git, servicios Docker locales y contratos de datos compartidos listos.
+
+- [x] Inicializar repositorio Git en `D:\lidar-mapper` (rama `main`), `.gitignore`, `.gitattributes` (LF para CI en macOS/Linux) y `pnpm-workspace.yaml`.
+- [x] Documentar la arquitectura (`docs/ARCHITECTURE.md`) y el plan maestro (`ROADMAP.md`).
+- [ ] Configurar `infra/docker/docker-compose.yml` con **PostgreSQL 16** y **MinIO** (incluyendo creación automática de buckets `lidar-models` y `lidar-attachments`).
+- [ ] Configurar `tsconfig.base.json` y crear el paquete `packages/shared` con esquemas **Zod** y tipos TypeScript para auth, zonas, activos 3D, mediciones y anotaciones.
+
+**Criterio de validación:** `docker compose up -d` levanta PostgreSQL y MinIO saludables, y `pnpm --filter @lidar-mapper/shared typecheck` compila sin errores.
+
+---
+
+## Fase 1 — Servidor Base (Fastify + Prisma + MinIO + JWT)
+**Objetivo:** Disponer de una API REST funcional y segura capaz de recibir modelos `.glb`/`.obj`, almacenarlos en MinIO, extraer metadatos y gestionar mediciones y anotaciones.
+
+- [ ] Inicializar `apps/api` con Fastify, TypeScript, variables de entorno tipadas y endpoint `/api/health`.
+- [ ] Definir `schema.prisma` (`User`, `Zone`, `ScanAsset`, `ZoneMeasurement`, `ZoneAnnotation`, `AnnotationAttachment`), ejecutar migración inicial y crear *seed* idempotente del administrador desde `.env`.
+- [ ] Implementar autenticación **JWT** (`POST /api/auth/login`, `GET /api/auth/me`) y middleware de protección de rutas.
+- [ ] Implementar CRUD de Zonas (`GET/POST/PATCH/DELETE /api/zones`) y subida *multipart/streaming* de modelos `.glb`/`.obj` + miniatura hacia MinIO.
+- [ ] Integrar `@gltf-transform` para validar el modelo subido, calcular automáticamente el *bounding box* métrico y contar vértices/triángulos.
+- [ ] Implementar CRUD de **Mediciones 3D** (`/api/zones/:id/measurements`) y **Anotaciones / POIs 3D** (`/api/zones/:id/annotations`), incluyendo subida y descarga de fotos adjuntas en MinIO.
+
+**Criterio de validación:** Pruebas de endpoints (login, creación de zona, subida de `.glb` de prueba, creación de medición y anotación con foto) respondiendo `2xx` y persistiendo en PostgreSQL + MinIO.
+
+---
+
+## Fase 2 — Plataforma Web Base y Mapa 2D GPS
+**Objetivo:** Tener la aplicación web operativa con autenticación, catálogo de zonas, subida manual desde escritorio y mapa 2D geolocalizado.
+
+- [ ] Inicializar `apps/web` con React, Vite, TypeScript, Tailwind CSS, router y cliente HTTP con gestión de token JWT.
+- [ ] Crear pantalla de Login y Layout principal con navegación entre **Catálogo**, **Mapa 2D** y **Visor 3D**.
+- [ ] Implementar galería/catálogo de zonas mapeadas (miniatura, fecha, vértices/triángulos, coordenadas) y modal de subida manual de `.glb`/`.obj` + coordenadas opcionales para pruebas desde PC.
+- [ ] Implementar vista de **Mapa 2D (`MapLibre GL JS`)** mostrando todas las zonas georreferenciadas con marcador, indicador de rumbo norte y acceso directo al visor 3D.
+
+**Criterio de validación:** Un usuario inicia sesión en la web, sube un `.glb` de prueba con coordenadas, lo ve listado en el catálogo y ubicado en el mapa 2D.
+
+---
+
+## Fase 3 — Visor 3D Interactivo, Mediciones y Anotaciones
+**Objetivo:** Construir la experiencia completa de inspección 3D en el navegador sobre las zonas mapeadas.
+
+- [ ] Implementar escena 3D con `@react-three/fiber` + `@react-three/drei` e indexación `three-mesh-bvh` para *raycasting* preciso sobre mallas densas.
+- [ ] Añadir selector de modos de cámara: **Órbita** (inspección libre) y **Primera Persona** (movimiento WASD + ratón + ajuste de velocidad/altura).
+- [ ] Añadir panel de controles visuales: modo de sombreado (color/textura original, sólido arcilla, *wireframe*), intensidad/ángulo de iluminación y grilla métrica.
+- [ ] Implementar herramienta de **Medición 3D**:
+  - Distancia punto a punto sobre la superficie de la malla.
+  - Cálculo de área poligonal cerrada (3+ puntos).
+  - Etiquetas flotantes en metros / m² y persistencia en el servidor.
+- [ ] Implementar herramienta de **Anotaciones / POIs 3D**:
+  - Colocación de pines interactivos en coordenadas `(x, y, z)` de la malla.
+  - Panel lateral con título, categoría, notas y galería/subida de fotografías adjuntas.
+
+**Criterio de validación:** Sobre un modelo `.glb` cargado en la web se puede alternar entre Órbita y Primera Persona, medir distancias/áreas, guardar anotaciones con foto y recuperarlas tras recargar la página.
+
+---
+
+## Fase 4 — App iOS Nativa LiDAR y Pipeline CI sin Mac
+**Objetivo:** Generar el cliente iPhone nativo compilado automáticamente en GitHub Actions y listo para capturar mallas LiDAR en formato `.glb`.
+
+- [ ] Crear `apps/ios/project.yml` (**XcodeGen**) e `Info.plist` con permisos compatibles con Apple ID gratuito (cámara, ubicación, red local y `NSAppTransportSecurity` para LAN/Tailscale).
+- [ ] Crear el workflow `.github/workflows/ios-build.yml` (`macos-15`) que genera el proyecto Xcode, compila sin firma (`CODE_SIGNING_ALLOWED=NO`) y publica `LidarMapper-unsigned.ipa`.
+- [ ] Verificar la generación e instalación del `.ipa` en el iPhone usando **Sideloadly / AltStore / SideStore** desde Windows.
+- [ ] Implementar `LidarScannerManager` (`ARKit` con `.meshWithClassification` y `.gravityAndHeading`) + captura de GPS/rumbo (`CoreLocation`) y muestreo de color desde `ARFrame.capturedImage`.
+- [ ] Implementar interfaz SwiftUI de escaneo en tiempo real (previsualización de malla, contador de polígonos, pausar/reanudar/reiniciar) y exportador local a **GLB** (glTF 2.0 binario) + miniatura.
+
+**Criterio de validación:** La app compilada por GitHub Actions se instala en el iPhone, escanea una habitación o zona exterior, genera un archivo `.glb` válido con color y coordenadas GPS.
+
+---
+
+## Fase 5 — Sincronización Campo ↔ Servidor (LAN / Tailscale) y Pulido
+**Objetivo:** Cerrar el ciclo completo de campo a web con resiliencia offline y pruebas reales extremo a extremo.
+
+- [ ] Implementar almacenamiento local offline en iOS (galería de escaneos guardados en el dispositivo antes de subir, con vista previa rápida).
+- [ ] Crear pantalla de configuración de servidor y login en iOS: URL configurable (IP LAN o hostname/IP **Tailscale**), test de conectividad (`/api/health`), login JWT guardado en `Keychain` y subida *multipart* con barra de progreso y reintentos.
+- [ ] Realizar pruebas extremo a extremo: escanear zona en iPhone -> subir por LAN/Tailscale -> verificar ubicación en Mapa 2D -> inspeccionar, medir y anotar en el Visor 3D web.
+- [ ] Optimizar rendimiento para mallas grandes (compresión/decimación opcional en `@gltf-transform`, *streaming* y caché) y completar la guía de instalación y uso en `README.md`.
+
+**Criterio de validación:** Flujo completo verificado en dispositivo físico iPhone con LiDAR conectado al servidor en Windows por LAN y por Tailscale.

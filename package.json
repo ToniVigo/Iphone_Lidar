@@ -1,0 +1,23 @@
+{
+  "name": "lidar-mapper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma de mapeo 3D con LiDAR para iPhone y servidor web de almacenamiento, georreferenciación y visualización",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter @lidar-mapper/api dev",
+    "dev:web": "pnpm --filter @lidar-mapper/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "docker:up": "docker compose -f infra/docker/docker-compose.yml up -d",
+    "docker:down": "docker compose -f infra/docker/docker-compose.yml down",
+    "db:migrate": "pnpm --filter @lidar-mapper/api db:migrate",
+    "db:generate": "pnpm --filter @lidar-mapper/api db:generate"
+  }
+}
