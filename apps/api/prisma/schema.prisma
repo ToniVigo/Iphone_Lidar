@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+  zones        Zone[]
+}
+
+model Zone {
+  id                  String            @id @default(uuid())
+  name                String
+  description         String            @default("")
+  latitude            Float?
+  longitude           Float?
+  altitude            Float?
+  headingDeg          Float?
+  horizontalAccuracyM Float?
+  ownerId             String
+  owner               User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  capturedAt          DateTime          @default(now())
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  assets              ScanAsset[]
+  measurements        ZoneMeasurement[]
+  annotations         ZoneAnnotation[]
+}
+
+model ScanAsset {
+  id            String   @id @default(uuid())
+  zoneId        String
+  zone          Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  format        String
+  objectKey     String
+  thumbnailKey  String?
+  fileSizeBytes Int
+  vertexCount   Int
+  triangleCount Int
+  boundingBox   Json?
+  createdAt     DateTime @default(now())
+}
+
+model ZoneMeasurement {
+  id                    String   @id @default(uuid())
+  zoneId                String
+  zone                  Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  type                  String
+  label                 String
+  points                Json
+  valueMetersOrSqMeters Float
+  createdAt             DateTime @default(now())
+}
+
+model ZoneAnnotation {
+  id          String                 @id @default(uuid())
+  zoneId      String
+  zone        Zone                   @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  title       String
+  category    String                 @default("INFO")
+  description String                 @default("")
+  posX        Float
+  posY        Float
+  posZ        Float
+  createdAt   DateTime               @default(now())
+  attachments AnnotationAttachment[]
+}
+
+model AnnotationAttachment {
+  id            String         @id @default(uuid())
+  annotationId  String
+  annotation    ZoneAnnotation @relation(fields: [annotationId], references: [id], onDelete: Cascade)
+  objectKey     String
+  mimeType      String
+  fileSizeBytes Int
+  createdAt     DateTime       @default(now())
+}

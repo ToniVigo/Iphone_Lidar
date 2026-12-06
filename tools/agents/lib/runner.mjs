@@ -227,7 +227,7 @@ function runProcessWithTimeout({ bin, args, cwd, env, timeoutSec }) {
 export async function runJob({
   jobId,
   attempts = 3,
-  timeoutSec = 240,
+  timeoutSec = 360,
   requestedModel = null,
 }) {
   assertNotInsideWorker();
@@ -399,7 +399,7 @@ export async function runJob({
   return job;
 }
 
-export function spawnBackgroundWorker({ jobId, attempts = 3, timeoutSec = 240, requestedModel = null }) {
+export function spawnBackgroundWorker({ jobId, attempts = 3, timeoutSec = 360, requestedModel = null }) {
   assertNotInsideWorker();
   const jobDir = getJobDir(jobId);
   const logPath = path.join(jobDir, "background.log");
@@ -439,7 +439,7 @@ export async function delegate({
   task,
   files = [],
   attempts = 3,
-  timeoutSec = 240,
+  timeoutSec = 360,
   requestedModel = null,
   background = false,
 }) {
@@ -464,7 +464,7 @@ export async function delegate({
 export async function delegatePair({
   orders,
   attempts = 3,
-  timeoutSec = 240,
+  timeoutSec = 360,
   background = false,
 }) {
   assertNotInsideWorker();

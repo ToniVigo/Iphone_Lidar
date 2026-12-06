@@ -14,24 +14,24 @@ Construir una plataforma completa de mapeo 3D compuesta por:
 - [x] Inicializar repositorio Git en `D:\lidar-mapper` (rama `main`), `.gitignore`, `.gitattributes` (LF para CI en macOS/Linux) y `pnpm-workspace.yaml`.
 - [x] Documentar la arquitectura (`docs/ARCHITECTURE.md`) y el plan maestro (`ROADMAP.md`).
 - [x] Configurar la arquitectura multiagente de 3 niveles (`AGENTS.md`, `.agents/skills/lidar-orchestration/`, `.opencode/agents/lidar-*.md` y `tools/agents/` con pool `$0.00` de `opencode/*` + `nvidia/*`).
-- [ ] Configurar `infra/docker/docker-compose.yml` con **PostgreSQL 16** y **MinIO** (incluyendo creación automática de buckets `lidar-models` y `lidar-attachments`).
-- [ ] Configurar `tsconfig.base.json` y crear el paquete `packages/shared` con esquemas **Zod** y tipos TypeScript para auth, zonas, activos 3D, mediciones y anotaciones.
+- [x] Configurar `infra/docker/docker-compose.yml` con **PostgreSQL 16** y almacenamiento S3 **RustFS** (con creación automática de buckets `lidar-models` y `lidar-attachments` al arrancar la API).
+- [x] Configurar `tsconfig.base.json` y crear el paquete `packages/shared` con esquemas **Zod** y tipos TypeScript para auth, zonas, activos 3D, mediciones y anotaciones.
 
-**Criterio de validación:** `docker compose up -d` levanta PostgreSQL y MinIO saludables, y `pnpm --filter @lidar-mapper/shared typecheck` compila sin errores.
+**Criterio de validación:** `docker compose up -d` levanta PostgreSQL y RustFS S3 saludables, y `pnpm --filter @lidar-mapper/shared typecheck` compila sin errores.
 
 ---
 
-## Fase 1 — Servidor Base (Fastify + Prisma + MinIO + JWT)
-**Objetivo:** Disponer de una API REST funcional y segura capaz de recibir modelos `.glb`/`.obj`, almacenarlos en MinIO, extraer metadatos y gestionar mediciones y anotaciones.
+## Fase 1 — Servidor Base (Fastify + Prisma + RustFS S3 + JWT)
+**Objetivo:** Disponer de una API REST funcional y segura capaz de recibir modelos `.glb`/`.obj`, almacenarlos en S3 (RustFS), extraer metadatos y gestionar mediciones y anotaciones.
 
-- [ ] Inicializar `apps/api` con Fastify, TypeScript, variables de entorno tipadas y endpoint `/api/health`.
-- [ ] Definir `schema.prisma` (`User`, `Zone`, `ScanAsset`, `ZoneMeasurement`, `ZoneAnnotation`, `AnnotationAttachment`), ejecutar migración inicial y crear *seed* idempotente del administrador desde `.env`.
-- [ ] Implementar autenticación **JWT** (`POST /api/auth/login`, `GET /api/auth/me`) y middleware de protección de rutas.
-- [ ] Implementar CRUD de Zonas (`GET/POST/PATCH/DELETE /api/zones`) y subida *multipart/streaming* de modelos `.glb`/`.obj` + miniatura hacia MinIO.
-- [ ] Integrar `@gltf-transform` para validar el modelo subido, calcular automáticamente el *bounding box* métrico y contar vértices/triángulos.
-- [ ] Implementar CRUD de **Mediciones 3D** (`/api/zones/:id/measurements`) y **Anotaciones / POIs 3D** (`/api/zones/:id/annotations`), incluyendo subida y descarga de fotos adjuntas en MinIO.
+- [x] Inicializar `apps/api` con Fastify, TypeScript, variables de entorno tipadas y endpoint `/api/health`.
+- [x] Definir `schema.prisma` (`User`, `Zone`, `ScanAsset`, `ZoneMeasurement`, `ZoneAnnotation`, `AnnotationAttachment`), ejecutar migración inicial y crear *seed* idempotente del administrador desde `.env`.
+- [x] Implementar autenticación **JWT** (`POST /api/auth/login`, `GET /api/auth/me`) y middleware de protección de rutas (`Bearer` + `?token=` para descargas GET).
+- [x] Implementar CRUD de Zonas (`GET/POST/PATCH/DELETE /api/zones`) y subida *multipart* de modelos `.glb`/`.obj` + miniatura hacia S3 (`RustFS`).
+- [x] Integrar `@gltf-transform/core` (y parser `.obj`) para validar el modelo subido, calcular automáticamente el *bounding box* métrico y contar vértices/triángulos.
+- [x] Implementar CRUD de **Mediciones 3D** (`/api/zones/:id/measurements`) y **Anotaciones / POIs 3D** (`/api/zones/:id/annotations`), incluyendo subida y descarga de fotos adjuntas en S3.
 
-**Criterio de validación:** Pruebas de endpoints (login, creación de zona, subida de `.glb` de prueba, creación de medición y anotación con foto) respondiendo `2xx` y persistiendo en PostgreSQL + MinIO.
+**Criterio de validación:** Pruebas de endpoints (login, creación de zona, subida de `.glb` de prueba, creación de medición y anotación con foto) respondiendo `2xx` y persistiendo en PostgreSQL + RustFS S3.
 
 ---
 

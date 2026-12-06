@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,50 +19,46 @@ const CATALOG_VERSION = 1;
 
 export const PREFERENCES = {
   backend: [
-    "nvidia/poolside/laguna-xs-2.1",
-    "opencode/seaglass-alpha-free",
-    "nvidia/stepfun-ai/step-5-preview",
     "opencode/iceman-free",
-    "nvidia/z-ai/glm-5.3-flash",
+    "nvidia/poolside/laguna-xs-2.1",
     "opencode/deepseek-v4.1-flash-free",
+    "opencode/nemotron-3.5-lightning-free",
+    "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+    "opencode/seaglass-alpha-free",
   ],
   web3d: [
-    "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "opencode/iceman-free",
     "opencode/nemotron-3.5-super-vl-free",
-    "nvidia/z-ai/glm-5.3-flash",
+    "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "opencode/deepseek-v4.1-flash-free",
     "opencode/mimo-v2.6-flash-free",
     "opencode/tinsel-alpha-free",
-    "opencode/seaglass-alpha-free",
   ],
   ios: [
-    "nvidia/poolside/laguna-xs-2.1",
     "opencode/iceman-free",
+    "nvidia/poolside/laguna-xs-2.1",
+    "opencode/deepseek-v4.1-flash-free",
     "nvidia/mistralai/mistral-large-4-1t-a52b",
-    "opencode/seaglass-alpha-free",
     "opencode/flint-40b-free",
-    "nvidia/stepfun-ai/step-5-preview",
   ],
   qa: [
     "opencode/nemotron-3.5-lightning-free",
     "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
-    "opencode/tidepool-alpha-free",
-    "opencode/flint-40b-free",
-    "nvidia/minimaxai/minimax-m3.1-flash",
+    "opencode/iceman-free",
     "opencode/deepseek-v4.1-flash-free",
+    "opencode/flint-40b-free",
   ],
   research: [
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+    "opencode/iceman-free",
     "opencode/seaglass-alpha-free",
-    "nvidia/stepfun-ai/step-5-preview",
     "opencode/hy4-flash-free",
-    "nvidia/moonshotai/kimi-k3.1-pro",
   ],
   review: [
     "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
-    "nvidia/mistralai/mistral-large-4-1t-a52b",
     "opencode/iceman-free",
+    "nvidia/mistralai/mistral-large-4-1t-a52b",
     "opencode/seaglass-alpha-free",
-    "nvidia/stepfun-ai/step-5-preview",
   ],
 };
 
@@ -90,7 +87,7 @@ function readJsonSafe(filePath, fallback) {
 
 function writeJsonAtomic(filePath, data) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.${process.pid}.tmp`;
+  const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2) + "\n", "utf8");
   fs.renameSync(tmpPath, filePath);
 }

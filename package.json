@@ -15,7 +15,8 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
-    "docker:up": "docker compose -f infra/docker/docker-compose.yml up -d",
+    "test": "pnpm -r --if-present test",
+    "docker:up": "docker compose --env-file .env -f infra/docker/docker-compose.yml up -d",
     "docker:down": "docker compose -f infra/docker/docker-compose.yml down",
     "db:migrate": "pnpm --filter @lidar-mapper/api db:migrate",
     "db:generate": "pnpm --filter @lidar-mapper/api db:generate",
@@ -23,5 +24,10 @@
     "agents:doctor": "node tools/agents/lidar-agents.mjs doctor",
     "agents:models": "node tools/agents/lidar-agents.mjs models",
     "agents:status": "node tools/agents/lidar-agents.mjs status"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
   }
 }

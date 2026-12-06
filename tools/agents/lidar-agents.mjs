@@ -124,7 +124,7 @@ async function cmdDelegate(flags) {
   const task = resolveTaskText(flags.task);
   const files = parseCsvFiles(flags.files);
   const attempts = flags.attempts ? Number(flags.attempts) : 3;
-  const timeoutSec = flags.timeout ? Number(flags.timeout) : 240;
+  const timeoutSec = flags.timeout ? Number(flags.timeout) : 360;
   const requestedModel = typeof flags.model === "string" ? flags.model : null;
   const background = Boolean(flags.background);
 
@@ -151,7 +151,7 @@ async function cmdPair(flags) {
   const orders = JSON.parse(fs.readFileSync(abs, "utf8"));
   const background = Boolean(flags.background);
   const attempts = flags.attempts ? Number(flags.attempts) : 3;
-  const timeoutSec = flags.timeout ? Number(flags.timeout) : 240;
+  const timeoutSec = flags.timeout ? Number(flags.timeout) : 360;
 
   const result = await delegatePair({ orders, attempts, timeoutSec, background });
   console.log(JSON.stringify(result, null, 2));
@@ -198,7 +198,7 @@ async function cmdRunWorker(positionals, flags) {
   const jobId = positionals[1];
   if (!jobId) throw new Error("_run-worker requiere <jobId>");
   const attempts = flags.attempts ? Number(flags.attempts) : 3;
-  const timeoutSec = flags.timeout ? Number(flags.timeout) : 240;
+  const timeoutSec = flags.timeout ? Number(flags.timeout) : 360;
   const requestedModel = typeof flags.model === "string" ? flags.model : null;
   const result = await runJob({ jobId, attempts, timeoutSec, requestedModel });
   console.log(JSON.stringify(result, null, 2));
@@ -213,7 +213,7 @@ Uso:
 Comandos:
   doctor                               Verifica OpenCode, catálogo $0.00 y perfiles locales
   models [--refresh] [--role <rol>] [--image]
-  delegate --role <rol> --task <texto|@fichero> [--files a,b] [--model id] [--attempts 3] [--timeout 240] [--background]
+  delegate --role <rol> --task <texto|@fichero> [--files a,b] [--model id] [--attempts 3] [--timeout 360] [--background]
   pair --file <orders.json> [--background]
   status [jobId] [--full]              Lista jobs o muestra detalle + report.md + changes.diff
   preflight <jobId>                    Verifica hash/conflictos y alcance antes de integrar

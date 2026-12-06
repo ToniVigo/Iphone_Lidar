@@ -153,11 +153,27 @@ export function verifyWorkspace({ jobId = null, suite = "quick" } = {}) {
 
   const liveNodeModules = path.join(REPO_ROOT, "node_modules");
   const targetNodeModules = path.join(targetDir, "node_modules");
-  let createdJunction = false;
+  const createdJunctions = [];
 
   if (jobId && fs.existsSync(liveNodeModules) && !fs.existsSync(targetNodeModules)) {
     fs.symlinkSync(liveNodeModules, targetNodeModules, "junction");
-    createdJunction = true;
+    createdJunctions.push(targetNodeModules);
+  }
+  if (jobId) {
+    for (const parentFolder of ["packages", "apps"]) {
+      const liveParent = path.join(REPO_ROOT, parentFolder);
+      if (!fs.existsSync(liveParent)) continue;
+      for (const entry of fs.readdirSync(liveParent, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const livePkgNm = path.join(liveParent, entry.name, "node_modules");
+        const targetPkgDir = path.join(targetDir, parentFolder, entry.name);
+        const targetPkgNm = path.join(targetPkgDir, "node_modules");
+        if (fs.existsSync(livePkgNm) && fs.existsSync(targetPkgDir) && !fs.existsSync(targetPkgNm)) {
+          fs.symlinkSync(livePkgNm, targetPkgNm, "junction");
+          createdJunctions.push(targetPkgNm);
+        }
+      }
+    }
   }
 
   const checks = [];
@@ -220,38 +236,56 @@ export function verifyWorkspace({ jobId = null, suite = "quick" } = {}) {
     });
 
     // 4. Workspace TypeScript/build checks when node_modules + workspace manifests exist
-    const hasWorkspacePackages = fs.existsSync(path.join(targetDir, "packages")) &&
-      collectFilesByPredicate(targetDir, (rel) =>
-        (rel.startsWith("packages/") || rel.startsWith("apps/")) && rel.endsWith("/package.json")
-      ).length > 0;
+    const pkgTsconfigs = collectFilesByPredicate(targetDir, (rel) =>
+      (rel.startsWith("packages/") || rel.startsWith("apps/")) && rel.endsWith("/tsconfig.json")
+    ).filter((cfg) => {
+      const pkgDir = path.dirname(cfg.abs);
+      return collectFilesByPredicate(pkgDir, (r) => r.endsWith(".ts") || r.endsWith(".tsx")).length > 0;
+    });
 
-    if (hasWorkspacePackages && fs.existsSync(targetNodeModules)) {
-      const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-      const tc = runCommandCheck(pnpmCmd, ["-r", "--if-present", "typecheck"], targetDir);
-      checks.push({
-        name: "pnpm-typecheck",
-        passed: tc.ok,
-        details: tc.ok ? "typecheck OK" : tc.output.slice(-1200),
-      });
+    if (pkgTsconfigs.length > 0 && fs.existsSync(targetNodeModules)) {
+      if (jobId) {
+        const tscBin = path.join(liveNodeModules, "typescript", "bin", "tsc");
+        const tcErrors = [];
+        for (const cfg of pkgTsconfigs) {
+          const res = runCommandCheck(process.execPath, [tscBin, "-p", cfg.abs, "--noEmit"], targetDir);
+          if (!res.ok) tcErrors.push(`${cfg.rel}: ${res.output.slice(-600)}`);
+        }
+        checks.push({
+          name: "tsc-typecheck",
+          passed: tcErrors.length === 0,
+          details: tcErrors.length === 0 ? `${pkgTsconfigs.length} proyectos sin errores de tipos` : tcErrors.join(" | "),
+        });
+      } else {
+        const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+        const tc = runCommandCheck(pnpmCmd, ["-r", "--if-present", "typecheck"], targetDir);
+        checks.push({
+          name: "pnpm-typecheck",
+          passed: tc.ok,
+          details: tc.ok ? "typecheck OK" : tc.output.slice(-1200),
+        });
 
-      if (suite === "full") {
-        const tst = runCommandCheck(pnpmCmd, ["-r", "--if-present", "test"], targetDir);
-        checks.push({
-          name: "pnpm-test",
-          passed: tst.ok,
-          details: tst.ok ? "test OK" : tst.output.slice(-1200),
-        });
-        const bld = runCommandCheck(pnpmCmd, ["-r", "--if-present", "build"], targetDir);
-        checks.push({
-          name: "pnpm-build",
-          passed: bld.ok,
-          details: bld.ok ? "build OK" : bld.output.slice(-1200),
-        });
+        if (suite === "full") {
+          const tst = runCommandCheck(pnpmCmd, ["-r", "--if-present", "test"], targetDir);
+          checks.push({
+            name: "pnpm-test",
+            passed: tst.ok,
+            details: tst.ok ? "test OK" : tst.output.slice(-1200),
+          });
+          const bld = runCommandCheck(pnpmCmd, ["-r", "--if-present", "build"], targetDir);
+          checks.push({
+            name: "pnpm-build",
+            passed: bld.ok,
+            details: bld.ok ? "build OK" : bld.output.slice(-1200),
+          });
+        }
       }
     }
   } finally {
-    if (createdJunction && fs.existsSync(targetNodeModules)) {
-      fs.rmSync(targetNodeModules, { recursive: true, force: true });
+    for (const jPath of createdJunctions) {
+      if (fs.existsSync(jPath)) {
+        fs.rmSync(jPath, { recursive: true, force: true });
+      }
     }
   }
 
