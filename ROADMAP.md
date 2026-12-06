@@ -13,6 +13,7 @@ Construir una plataforma completa de mapeo 3D compuesta por:
 
 - [x] Inicializar repositorio Git en `D:\lidar-mapper` (rama `main`), `.gitignore`, `.gitattributes` (LF para CI en macOS/Linux) y `pnpm-workspace.yaml`.
 - [x] Documentar la arquitectura (`docs/ARCHITECTURE.md`) y el plan maestro (`ROADMAP.md`).
+- [x] Configurar la arquitectura multiagente de 3 niveles (`AGENTS.md`, `.agents/skills/lidar-orchestration/`, `.opencode/agents/lidar-*.md` y `tools/agents/` con pool `$0.00` de `opencode/*` + `nvidia/*`).
 - [ ] Configurar `infra/docker/docker-compose.yml` con **PostgreSQL 16** y **MinIO** (incluyendo creación automática de buckets `lidar-models` y `lidar-attachments`).
 - [ ] Configurar `tsconfig.base.json` y crear el paquete `packages/shared` con esquemas **Zod** y tipos TypeScript para auth, zonas, activos 3D, mediciones y anotaciones.
 

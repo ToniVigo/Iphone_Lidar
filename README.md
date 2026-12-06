@@ -43,3 +43,12 @@ lidar-mapper/
 ## Documentación
 - [Roadmap del Proyecto](ROADMAP.md)
 - [Arquitectura Técnica](docs/ARCHITECTURE.md)
+- [Arquitectura de Agentes (3 Niveles)](docs/AGENTS_ARCHITECTURE.md)
+- [Reglas de Orquestación](AGENTS.md)
+
+## Orquestación de Agentes (CLI)
+```powershell
+pnpm agents:doctor   # Verifica OpenCode, catálogo $0.00 (opencode/nvidia) y perfiles
+pnpm agents models   # Lista modelos gratuitos activos con herramientas
+pnpm agents:status   # Estado de trabajos aislados
+```

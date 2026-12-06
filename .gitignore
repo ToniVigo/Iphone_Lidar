@@ -15,6 +15,7 @@ pnpm-debug.log*
 !.env.example
 
 # Local storage & Docker volumes
+.local/
 docker-data/
 storage/
 uploads/

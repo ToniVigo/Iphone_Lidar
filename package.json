@@ -18,6 +18,10 @@
     "docker:up": "docker compose -f infra/docker/docker-compose.yml up -d",
     "docker:down": "docker compose -f infra/docker/docker-compose.yml down",
     "db:migrate": "pnpm --filter @lidar-mapper/api db:migrate",
-    "db:generate": "pnpm --filter @lidar-mapper/api db:generate"
+    "db:generate": "pnpm --filter @lidar-mapper/api db:generate",
+    "agents": "node tools/agents/lidar-agents.mjs",
+    "agents:doctor": "node tools/agents/lidar-agents.mjs doctor",
+    "agents:models": "node tools/agents/lidar-agents.mjs models",
+    "agents:status": "node tools/agents/lidar-agents.mjs status"
   }
 }
