@@ -144,33 +144,44 @@ export function filterZeroCostModels(rawList) {
 }
 
 export function loadCatalog({ refresh = false } = {}) {
-  if (!refresh) {
-    const cached = readJsonSafe(CATALOG_PATH, null);
-    if (
-      cached &&
-      cached.version === CATALOG_VERSION &&
-      Array.isArray(cached.models) &&
-      Date.now() - (cached.updatedAt ?? 0) < CATALOG_TTL_MS
-    ) {
-      return cached.models;
-    }
+  const cached = readJsonSafe(CATALOG_PATH, null);
+  if (
+    !refresh &&
+    cached &&
+    cached.version === CATALOG_VERSION &&
+    Array.isArray(cached.models) &&
+    Date.now() - (cached.updatedAt ?? 0) < CATALOG_TTL_MS
+  ) {
+    return cached.models;
   }
 
   const bin = resolveOpenCodeBin();
-  const stdout = execFileSync(bin, ["api", "get", "/api/model"], {
-    encoding: "utf8",
-    maxBuffer: 25 * 1024 * 1024,
-    windowsHide: true,
-  });
-  const parsed = JSON.parse(stdout);
-  const models = filterZeroCostModels(parsed?.data);
-  writeJsonAtomic(CATALOG_PATH, {
-    version: CATALOG_VERSION,
-    providers: ROUTED_PROVIDERS,
-    updatedAt: Date.now(),
-    models,
-  });
-  return models;
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const stdout = execFileSync(bin, ["api", "get", "/api/model"], {
+        encoding: "utf8",
+        maxBuffer: 25 * 1024 * 1024,
+        windowsHide: true,
+      });
+      const parsed = JSON.parse(stdout);
+      const models = filterZeroCostModels(parsed?.data);
+      writeJsonAtomic(CATALOG_PATH, {
+        version: CATALOG_VERSION,
+        providers: ROUTED_PROVIDERS,
+        updatedAt: Date.now(),
+        models,
+      });
+      return models;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  if (cached && cached.version === CATALOG_VERSION && Array.isArray(cached.models) && cached.models.length > 0) {
+    return cached.models;
+  }
+  throw lastError;
 }
 
 export function loadHealth() {

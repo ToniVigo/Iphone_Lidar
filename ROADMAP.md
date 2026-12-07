@@ -68,11 +68,11 @@ Construir una plataforma completa de mapeo 3D compuesta por:
 ## Fase 4 — App iOS Nativa LiDAR y Pipeline CI sin Mac
 **Objetivo:** Generar el cliente iPhone nativo compilado automáticamente en GitHub Actions y listo para capturar mallas LiDAR en formato `.glb`.
 
-- [ ] Crear `apps/ios/project.yml` (**XcodeGen**) e `Info.plist` con permisos compatibles con Apple ID gratuito (cámara, ubicación, red local y `NSAppTransportSecurity` para LAN/Tailscale).
-- [ ] Crear el workflow `.github/workflows/ios-build.yml` (`macos-15`) que genera el proyecto Xcode, compila sin firma (`CODE_SIGNING_ALLOWED=NO`) y publica `LidarMapper-unsigned.ipa`.
-- [ ] Verificar la generación e instalación del `.ipa` en el iPhone usando **Sideloadly / AltStore / SideStore** desde Windows.
-- [ ] Implementar `LidarScannerManager` (`ARKit` con `.meshWithClassification` y `.gravityAndHeading`) + captura de GPS/rumbo (`CoreLocation`) y muestreo de color desde `ARFrame.capturedImage`.
-- [ ] Implementar interfaz SwiftUI de escaneo en tiempo real (previsualización de malla, contador de polígonos, pausar/reanudar/reiniciar) y exportador local a **GLB** (glTF 2.0 binario) + miniatura.
+- [x] Crear `apps/ios/project.yml` (**XcodeGen**) e `Info.plist` con permisos compatibles con Apple ID gratuito (cámara, ubicación, red local y `NSAppTransportSecurity` para LAN/Tailscale).
+- [x] Crear el workflow `.github/workflows/ios-build.yml` (`macos-15`) que genera el proyecto Xcode, compila sin firma (`CODE_SIGNING_ALLOWED=NO`) y publica `LidarMapper-unsigned.ipa`.
+- [ ] Verificar la generación e instalación del `.ipa` en el iPhone usando **Sideloadly / AltStore / SideStore** desde Windows. *(pendiente de validación manual en iPhone físico tras push a GitHub)*
+- [x] Implementar `LidarScannerManager` (`ARKit` con `.meshWithClassification` y `.gravityAndHeading`) + captura de GPS/rumbo (`CoreLocation`) y muestreo de color desde `ARFrame.capturedImage`.
+- [x] Implementar interfaz SwiftUI de escaneo en tiempo real (previsualización de malla, contador de polígonos, pausar/reanudar/reiniciar) y exportador local a **GLB** (glTF 2.0 binario) + miniatura.
 
 **Criterio de validación:** La app compilada por GitHub Actions se instala en el iPhone, escanea una habitación o zona exterior, genera un archivo `.glb` válido con color y coordenadas GPS.
 
@@ -81,9 +81,9 @@ Construir una plataforma completa de mapeo 3D compuesta por:
 ## Fase 5 — Sincronización Campo ↔ Servidor (LAN / Tailscale) y Pulido
 **Objetivo:** Cerrar el ciclo completo de campo a web con resiliencia offline y pruebas reales extremo a extremo.
 
-- [ ] Implementar almacenamiento local offline en iOS (galería de escaneos guardados en el dispositivo antes de subir, con vista previa rápida).
-- [ ] Crear pantalla de configuración de servidor y login en iOS: URL configurable (IP LAN o hostname/IP **Tailscale**), test de conectividad (`/api/health`), login JWT guardado en `Keychain` y subida *multipart* con barra de progreso y reintentos.
-- [ ] Realizar pruebas extremo a extremo: escanear zona en iPhone -> subir por LAN/Tailscale -> verificar ubicación en Mapa 2D -> inspeccionar, medir y anotar en el Visor 3D web.
-- [ ] Optimizar rendimiento para mallas grandes (compresión/decimación opcional en `@gltf-transform`, *streaming* y caché) y completar la guía de instalación y uso en `README.md`.
+- [x] Implementar almacenamiento local offline en iOS (galería de escaneos guardados en el dispositivo antes de subir, con vista previa rápida).
+- [x] Crear pantalla de configuración de servidor y login en iOS: URL configurable (IP LAN o hostname/IP **Tailscale**), test de conectividad (`/api/health`), login JWT guardado en `Keychain` y subida *multipart* con estado por escaneo y reintentos.
+- [ ] Realizar pruebas extremo a extremo: escanear zona en iPhone -> subir por LAN/Tailscale -> verificar ubicación en Mapa 2D -> inspeccionar, medir y anotar en el Visor 3D web. *(pendiente de validación manual en iPhone físico con LiDAR)*
+- [x] Completar optimización base (streams/archivos binarios GLB compactos, malla 3D con BVH en visor) y guía de instalación y uso en `README.md`.
 
 **Criterio de validación:** Flujo completo verificado en dispositivo físico iPhone con LiDAR conectado al servidor en Windows por LAN y por Tailscale.

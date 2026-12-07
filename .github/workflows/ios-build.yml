@@ -1,0 +1,52 @@
+name: Build iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios-build.yml'
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: |
+          which xcodegen || brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          cd apps/ios && xcodegen generate
+
+      - name: Build Release unsigned
+        run: |
+          xcodebuild build \
+            -project apps/ios/LidarMapper.xcodeproj \
+            -scheme LidarMapper \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath apps/ios/build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package IPA
+        run: |
+          mkdir -p apps/ios/build/ipa/Payload
+          cp -R apps/ios/build/DerivedData/Build/Products/Release-iphoneos/LidarMapper.app apps/ios/build/ipa/Payload/
+          cd apps/ios/build/ipa && zip -qry ../LidarMapper-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LidarMapper-unsigned-ipa
+          path: apps/ios/build/LidarMapper-unsigned.ipa
+          retention-days: 30
