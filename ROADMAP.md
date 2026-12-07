@@ -38,10 +38,10 @@ Construir una plataforma completa de mapeo 3D compuesta por:
 ## Fase 2 — Plataforma Web Base y Mapa 2D GPS
 **Objetivo:** Tener la aplicación web operativa con autenticación, catálogo de zonas, subida manual desde escritorio y mapa 2D geolocalizado.
 
-- [ ] Inicializar `apps/web` con React, Vite, TypeScript, Tailwind CSS, router y cliente HTTP con gestión de token JWT.
-- [ ] Crear pantalla de Login y Layout principal con navegación entre **Catálogo**, **Mapa 2D** y **Visor 3D**.
-- [ ] Implementar galería/catálogo de zonas mapeadas (miniatura, fecha, vértices/triángulos, coordenadas) y modal de subida manual de `.glb`/`.obj` + coordenadas opcionales para pruebas desde PC.
-- [ ] Implementar vista de **Mapa 2D (`MapLibre GL JS`)** mostrando todas las zonas georreferenciadas con marcador, indicador de rumbo norte y acceso directo al visor 3D.
+- [x] Inicializar `apps/web` con React, Vite, TypeScript, Tailwind CSS, router y cliente HTTP con gestión de token JWT.
+- [x] Crear pantalla de Login y Layout principal con navegación entre **Catálogo**, **Mapa 2D** y **Visor 3D**.
+- [x] Implementar galería/catálogo de zonas mapeadas (miniatura, fecha, vértices/triángulos, coordenadas) y modal de subida manual de `.glb`/`.obj` + coordenadas opcionales para pruebas desde PC.
+- [x] Implementar vista de **Mapa 2D (`MapLibre GL JS`)** mostrando todas las zonas georreferenciadas con marcador, indicador de rumbo norte y acceso directo al visor 3D.
 
 **Criterio de validación:** Un usuario inicia sesión en la web, sube un `.glb` de prueba con coordenadas, lo ve listado en el catálogo y ubicado en el mapa 2D.
 
@@ -50,14 +50,14 @@ Construir una plataforma completa de mapeo 3D compuesta por:
 ## Fase 3 — Visor 3D Interactivo, Mediciones y Anotaciones
 **Objetivo:** Construir la experiencia completa de inspección 3D en el navegador sobre las zonas mapeadas.
 
-- [ ] Implementar escena 3D con `@react-three/fiber` + `@react-three/drei` e indexación `three-mesh-bvh` para *raycasting* preciso sobre mallas densas.
-- [ ] Añadir selector de modos de cámara: **Órbita** (inspección libre) y **Primera Persona** (movimiento WASD + ratón + ajuste de velocidad/altura).
-- [ ] Añadir panel de controles visuales: modo de sombreado (color/textura original, sólido arcilla, *wireframe*), intensidad/ángulo de iluminación y grilla métrica.
-- [ ] Implementar herramienta de **Medición 3D**:
+- [x] Implementar escena 3D con `@react-three/fiber` + `@react-three/drei` e indexación `three-mesh-bvh` para *raycasting* preciso sobre mallas densas.
+- [x] Añadir selector de modos de cámara: **Órbita** (inspección libre) y **Primera Persona** (movimiento WASD + ratón + ajuste de velocidad/altura).
+- [x] Añadir panel de controles visuales: modo de sombreado (color/textura original, sólido arcilla, *wireframe*), intensidad/ángulo de iluminación y grilla métrica.
+- [x] Implementar herramienta de **Medición 3D**:
   - Distancia punto a punto sobre la superficie de la malla.
   - Cálculo de área poligonal cerrada (3+ puntos).
   - Etiquetas flotantes en metros / m² y persistencia en el servidor.
-- [ ] Implementar herramienta de **Anotaciones / POIs 3D**:
+- [x] Implementar herramienta de **Anotaciones / POIs 3D**:
   - Colocación de pines interactivos en coordenadas `(x, y, z)` de la malla.
   - Panel lateral con título, categoría, notas y galería/subida de fotografías adjuntas.
 
