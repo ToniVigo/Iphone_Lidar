@@ -5,6 +5,7 @@
 import SwiftUI
 
 @main
+@MainActor
 struct LidarMapperApp: App {
     
     // MARK: - State Objects (Stores)
@@ -50,6 +51,15 @@ struct LidarMapperApp: App {
             .onAppear {
                 // Solicitar permisos de ubicación al iniciar
                 locationManager.requestPermissionsAndStart()
+                
+                // Restaurar sesión desde Keychain si hay token y no hay usuario cargado
+                if let token = settingsStore.token, settingsStore.currentUser == nil {
+                    Task {
+                        if let user = try? await ApiClient.fetchMe(baseURL: settingsStore.normalizedBaseURL, token: token) {
+                            settingsStore.setSession(token: token, user: user)
+                        }
+                    }
+                }
             }
         }
     }

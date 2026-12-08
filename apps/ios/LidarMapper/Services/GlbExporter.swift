@@ -97,8 +97,16 @@ enum GlbExporter {
             "count": vertexCount,
             "componentType": 5126,
             "type": "VEC3",
-            "min": [Double(bbox.min.x), Double(bbox.min.y), Double(bbox.min.z)],
-            "max": [Double(bbox.max.x), Double(bbox.max.y), Double(bbox.max.z)]
+            "min": [
+                bbox.min.x.isFinite ? Double(bbox.min.x) : 0.0,
+                bbox.min.y.isFinite ? Double(bbox.min.y) : 0.0,
+                bbox.min.z.isFinite ? Double(bbox.min.z) : 0.0
+            ],
+            "max": [
+                bbox.max.x.isFinite ? Double(bbox.max.x) : 0.0,
+                bbox.max.y.isFinite ? Double(bbox.max.y) : 0.0,
+                bbox.max.z.isFinite ? Double(bbox.max.z) : 0.0
+            ]
         ])
         attributes["POSITION"] = accessors.count - 1
         offset += positionBytes
@@ -180,7 +188,11 @@ enum GlbExporter {
 
     private static func buildBinaryChunk(mesh: ConsolidatedMeshData) -> Data {
         let vertexCount = mesh.positions.count
-        var data = Data()
+        let estimatedCapacity = vertexCount * 12
+            + mesh.normals.count * 12
+            + mesh.colors.count * 16
+            + mesh.indices.count * 4
+        var data = Data(capacity: estimatedCapacity)
 
         for pos in mesh.positions {
             appendFloat32(pos.x, to: &data)

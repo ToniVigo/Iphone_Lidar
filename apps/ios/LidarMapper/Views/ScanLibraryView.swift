@@ -121,7 +121,9 @@ struct ScanRowView: View {
             // Acciones
             HStack {
                 if record.syncStatus == .synced || record.syncStatus == .failed || record.syncStatus == .pending {
-                    Button(action: uploadScan) {
+                    Button {
+                        uploadScan()
+                    } label: {
                         Label("Subir", systemImage: "arrow.up")
                     }
                     .buttonStyle(.bordered)
@@ -199,10 +201,10 @@ struct StatusBadge: View {
     
     var badgeColor: Color {
         switch status {
-        case .pending: return Color(.systemBlue).opacity(0.2)
-        case .uploading: return Color(.systemOrange).opacity(0.2)
-        case .synced: return Color(.systemGreen).opacity(0.2)
-        case .failed: return Color(.systemRed).opacity(0.2)
+        case .pending: return Color.blue.opacity(0.2)
+        case .uploading: return Color.orange.opacity(0.2)
+        case .synced: return Color.green.opacity(0.2)
+        case .failed: return Color.red.opacity(0.2)
         }
     }
     

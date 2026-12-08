@@ -127,8 +127,9 @@ final class LidarScannerManager: NSObject, ObservableObject, ARSessionDelegate {
         let meshAnchors = anchors.compactMap { $0 as? ARMeshAnchor }
         guard !meshAnchors.isEmpty else { return }
         Task { @MainActor in
+            let frame = self.arView?.session.currentFrame
             for meshAnchor in meshAnchors {
-                self.upsertMeshAnchor(meshAnchor)
+                self.upsertMeshAnchor(meshAnchor, frame: frame)
             }
             self.anchorCount = self.slices.count
             self.updateCounters()
@@ -139,8 +140,9 @@ final class LidarScannerManager: NSObject, ObservableObject, ARSessionDelegate {
         let meshAnchors = anchors.compactMap { $0 as? ARMeshAnchor }
         guard !meshAnchors.isEmpty else { return }
         Task { @MainActor in
+            let frame = self.arView?.session.currentFrame
             for meshAnchor in meshAnchors {
-                self.upsertMeshAnchor(meshAnchor)
+                self.upsertMeshAnchor(meshAnchor, frame: frame)
             }
             self.anchorCount = self.slices.count
             self.updateCounters()
@@ -161,7 +163,7 @@ final class LidarScannerManager: NSObject, ObservableObject, ARSessionDelegate {
 
     // MARK: - Mesh Extraction
 
-    private func upsertMeshAnchor(_ meshAnchor: ARMeshAnchor) {
+    private func upsertMeshAnchor(_ meshAnchor: ARMeshAnchor, frame: ARFrame?) {
         let geometry = meshAnchor.geometry
         let transform = meshAnchor.transform
 
@@ -176,7 +178,11 @@ final class LidarScannerManager: NSObject, ObservableObject, ARSessionDelegate {
         let vPtr = vertices.buffer.contents()
         for i in 0..<vertices.count {
             let elemPtr = vPtr.advanced(by: vertices.offset + i * vertices.stride)
-            let local = elemPtr.assumingMemoryBound(to: SIMD3<Float>.self).pointee
+            let floats = elemPtr.assumingMemoryBound(to: Float.self)
+            let vx = floats[0].isFinite ? floats[0] : 0
+            let vy = floats[1].isFinite ? floats[1] : 0
+            let vz = floats[2].isFinite ? floats[2] : 0
+            let local = SIMD3<Float>(vx, vy, vz)
             let world = transform * SIMD4<Float>(local.x, local.y, local.z, 1.0)
             slice.positions.append(SIMD3<Float>(world.x, world.y, world.z))
         }
@@ -190,8 +196,17 @@ final class LidarScannerManager: NSObject, ObservableObject, ARSessionDelegate {
         let nPtr = normals.buffer.contents()
         for i in 0..<normals.count {
             let elemPtr = nPtr.advanced(by: normals.offset + i * normals.stride)
-            let localN = elemPtr.assumingMemoryBound(to: SIMD3<Float>.self).pointee
-            slice.normals.append(simd_normalize(normalMatrix * localN))
+            let floats = elemPtr.assumingMemoryBound(to: Float.self)
+            let nx = floats[0].isFinite ? floats[0] : 0
+            let ny = floats[1].isFinite ? floats[1] : 0
+            let nz = floats[2].isFinite ? floats[2] : 0
+            let localN = SIMD3<Float>(nx, ny, nz)
+            let transformed = normalMatrix * localN
+            if simd_length_squared(transformed) > 1e-12 {
+                slice.normals.append(simd_normalize(transformed))
+            } else {
+                slice.normals.append(SIMD3<Float>(0, 1, 0))
+            }
         }
 
         let totalIndices = faces.count * faces.indexCountPerPrimitive
@@ -209,7 +224,7 @@ final class LidarScannerManager: NSObject, ObservableObject, ARSessionDelegate {
             }
         }
 
-        if let frame = arView?.session.currentFrame {
+        if let frame = frame {
             slice.colors = sampleColorsFromFrame(frame: frame, positions: slice.positions)
         } else {
             slice.colors = Array(repeating: SIMD4<Float>(0.78, 0.80, 0.84, 1.0), count: slice.positions.count)
@@ -263,7 +278,7 @@ final class LidarScannerManager: NSObject, ObservableObject, ARSessionDelegate {
         colors.reserveCapacity(positions.count)
 
         for worldPos in positions {
-            let viewPos = camera.viewMatrix(for: .landscapeRight) * SIMD4<Float>(worldPos, 1.0)
+            let viewPos = camera.viewMatrix(for: .landscapeRight) * SIMD4<Float>(worldPos.x, worldPos.y, worldPos.z, 1.0)
             guard viewPos.z < -0.05 else {
                 colors.append(neutralColor)
                 continue

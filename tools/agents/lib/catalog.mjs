@@ -65,6 +65,12 @@ export const PREFERENCES = {
 export function resolveOpenCodeBin() {
   const candidates = [
     process.env.OPENCODE_BIN,
+    process.env.APPDATA
+      ? path.join(process.env.APPDATA, "npm", "node_modules", "@opencode", "cli", "bin", "opencode.exe")
+      : null,
+    process.env.LOCALAPPDATA
+      ? path.join(process.env.LOCALAPPDATA, "npm", "node_modules", "@opencode", "cli", "bin", "opencode.exe")
+      : null,
     "D:\\npm-global\\node_modules\\@opencode\\cli\\bin\\opencode.exe",
   ].filter(Boolean);
 

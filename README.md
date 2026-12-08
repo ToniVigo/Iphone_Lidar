@@ -52,7 +52,7 @@ lidar-mapper/
 1. Copia `.env.example` a `.env` (y `apps/api/.env` si aplica) con tus credenciales locales y un `JWT_SECRET` propio.
 2. Inicia PostgreSQL 16 y RustFS (S3):
    ```powershell
-   docker compose -f infra/docker/docker-compose.yml up -d
+   pnpm docker:up
    ```
 3. Instala dependencias, aplica migraciones, carga el usuario inicial y arranca API + Web:
    ```powershell

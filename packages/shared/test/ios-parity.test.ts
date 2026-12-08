@@ -25,7 +25,34 @@ const REQUIRED_IOS_FILES = [
 function stripLineComments(source: string): string {
   return source
     .split("\n")
-    .map((line) => line.replace(/\/\/.*$/, ""))
+    .map((line) => {
+      let result = "";
+      let inString = false;
+      let escapeNext = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (escapeNext) {
+          result += ch;
+          escapeNext = false;
+          continue;
+        }
+        if (ch === "\\") {
+          result += ch;
+          escapeNext = true;
+          continue;
+        }
+        if (ch === '"') {
+          inString = !inString;
+          result += ch;
+          continue;
+        }
+        if (!inString && ch === "/" && i + 1 < line.length && line[i + 1] === "/") {
+          break;
+        }
+        result += ch;
+      }
+      return result;
+    })
     .join("\n");
 }
 
@@ -155,4 +182,63 @@ describe("iOS parity and free-signing conformance", () => {
     expect(content).toContain("CODE_SIGNING_ALLOWED=NO");
     expect(content).toContain("LidarMapper-unsigned.ipa");
   });
+
+  it("no Swift stored property uses = Self. in apps/ios/LidarMapper", () => {
+    const repoRoot = path.resolve(REPO_ROOT, "apps/ios/LidarMapper");
+    const swiftFiles: string[] = [];
+
+    function collectFiles(dir: string) {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          collectFiles(fullPath);
+        } else if (entry.name.endsWith(".swift")) {
+          swiftFiles.push(fullPath);
+        }
+      }
+    }
+
+    collectFiles(repoRoot);
+
+    const propertyUseSelfRegex = /^\s*(?:@\w+\s+)*(?:private\s+|fileprivate\s+|internal\s+|public\s+)?(?:var|let)\s+[^=\n]*=\s*Self\./m;
+
+    for (const filePath of swiftFiles) {
+      const content = fs.readFileSync(filePath, "utf-8");
+      const lines = content.split("\n");
+      for (const line of lines) {
+        expect(propertyUseSelfRegex.test(line), `Found = Self. in stored property in ${filePath}`).toBe(false);
+      }
+    }
+  });
+
+  it("LidarScannerManager.swift avoids assumingMemoryBound(to: SIMD3<Float>.self)", () => {
+    const content = fs.readFileSync(
+      path.resolve(REPO_ROOT, "apps/ios/LidarMapper/Services/LidarScannerManager.swift"),
+      "utf-8"
+    );
+    expect(content).not.toContain("assumingMemoryBound(to: SIMD3<Float>.self)");
+  });
+
+  it("project.yml excludes Info.plist from sources and sets GENERATE_INFOPLIST_FILE: NO", () => {
+    const content = fs.readFileSync(
+      path.resolve(REPO_ROOT, "apps/ios/project.yml"),
+      "utf-8"
+    );
+    expect(content).toContain("excludes: [Info.plist]");
+    expect(content).toContain('GENERATE_INFOPLIST_FILE: "NO"');
+  });
+
+  it("ci-typescript.yml runs db:generate before typecheck", () => {
+    const content = fs.readFileSync(
+      path.resolve(REPO_ROOT, ".github/workflows/ci-typescript.yml"),
+      "utf-8"
+    );
+    const dbGenerateIdx = content.indexOf("pnpm --filter @lidar-mapper/api db:generate");
+    const typecheckIdx = content.indexOf("pnpm -r typecheck");
+    expect(dbGenerateIdx, "db:generate should appear before typecheck").toBeGreaterThan(-1);
+    expect(typecheckIdx, "typecheck should appear in the file").toBeGreaterThan(-1);
+    expect(dbGenerateIdx < typecheckIdx, "db:generate should come before typecheck").toBe(true);
+  });
+
 });

@@ -40,8 +40,10 @@ final class LocationHeadingManager: NSObject, ObservableObject, CLLocationManage
         // Iniciar actualizaciones de ubicación
         manager.startUpdatingLocation()
         
-        // Iniciar actualizaciones de rumbo
-        manager.startUpdatingHeading()
+        // Iniciar actualizaciones de rumbo (si el dispositivo las soporta)
+        if CLLocationManager.headingAvailable() {
+            manager.startUpdatingHeading()
+        }
     }
     
     /// Detiene todas las actualizaciones
@@ -58,7 +60,9 @@ final class LocationHeadingManager: NSObject, ObservableObject, CLLocationManage
             self.authorizationStatus = status
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 self.manager.startUpdatingLocation()
-                self.manager.startUpdatingHeading()
+                if CLLocationManager.headingAvailable() {
+                    self.manager.startUpdatingHeading()
+                }
             }
         }
     }
@@ -71,9 +75,14 @@ final class LocationHeadingManager: NSObject, ObservableObject, CLLocationManage
     }
     
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading heading: CLHeading) {
+        // Ignorar lecturas inválidas
+        guard heading.headingAccuracy >= 0 else { return }
         let deg = heading.trueHeading >= 0 ? heading.trueHeading : heading.magneticHeading
         Task { @MainActor in
-            self.headingDegrees = deg
+            // Publicar únicamente ángulos en rango 0...360
+            if (0.0...360.0).contains(deg) {
+                self.headingDegrees = deg
+            }
         }
     }
     

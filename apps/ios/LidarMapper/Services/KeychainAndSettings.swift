@@ -78,47 +78,50 @@ enum KeychainHelper {
 @MainActor
 final class AppSettingsStore: ObservableObject {
     
-    // Clave para UserDefaults
+    static let defaultServerURL = "http://192.168.1.100:3000"
+    
+    // Claves para UserDefaults
     private enum DefaultsKey {
         static let serverBaseURL = "lidar_mapper_server_url"
+        static let currentUser = "lidar_mapper_current_user"
     }
     
-    // Backing properties
-    @Published private var _serverBaseURL: String = Self.defaultServerURL
-    @Published var token: String? = KeychainHelper.loadToken()
-    @Published var currentUser: AuthUser?
-    
-    // Conductor con getter
-    var serverBaseURL: String {
-        get { _serverBaseURL }
-        set {
-            _serverBaseURL = newValue
-            Self.saveServerURL(newValue)
+    @Published var serverBaseURL: String = "http://192.168.1.100:3000" {
+        didSet {
+            UserDefaults.standard.set(serverBaseURL, forKey: DefaultsKey.serverBaseURL)
         }
     }
+    @Published var token: String? = nil
+    @Published var currentUser: AuthUser? = nil
     
     /// URL base normalizada (sin espacios ni barras finales)
     var normalizedBaseURL: String {
-        return serverBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = serverBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let needsScheme = !trimmed.isEmpty &&
+            !trimmed.lowercased().hasPrefix("http://") &&
+            !trimmed.lowercased().hasPrefix("https://")
+        if needsScheme {
+            return "http://" + trimmed
+        }
+        return trimmed
     }
-    
-    // MARK: - Default Values
-    
-    private static let defaultServerURL = "http://192.168.1.100:3000"
     
     // MARK: - Init
     
     init() {
-        // Cargar URL desde UserDefaults
-        let storedURL = UserDefaults.standard.string(forKey: DefaultsKey.serverBaseURL) ?? Self.defaultServerURL
-        _serverBaseURL = storedURL
-    }
-    
-    // MARK: - Persistence Helpers
-    
-    private static func saveServerURL(_ url: String) {
-        UserDefaults.standard.set(url, forKey: DefaultsKey.serverBaseURL)
+        // Cargar URL desde UserDefaults (fallback al valor por defecto)
+        let storedURL = UserDefaults.standard.string(forKey: DefaultsKey.serverBaseURL) ?? AppSettingsStore.defaultServerURL
+        self.serverBaseURL = storedURL
+        // Cargar token desde Keychain
+        self.token = KeychainHelper.loadToken()
+        // Si hay token, intentar decodificar currentUser desde UserDefaults
+        if self.token != nil {
+            if let userData = UserDefaults.standard.data(forKey: DefaultsKey.currentUser),
+               let user = try? JSONDecoder().decode(AuthUser.self, from: userData) {
+                self.currentUser = user
+            }
+        }
     }
     
     // MARK: - Session Management
@@ -131,6 +134,11 @@ final class AppSettingsStore: ObservableObject {
         // Guardar token en Keychain
         KeychainHelper.saveToken(token)
         
+        // Codificar usuario y guardarlo en UserDefaults
+        if let userData = try? JSONEncoder().encode(user) {
+            UserDefaults.standard.set(userData, forKey: DefaultsKey.currentUser)
+        }
+        
         // Actualizar propiedades publicadas
         self.token = token
         self.currentUser = user
@@ -140,6 +148,9 @@ final class AppSettingsStore: ObservableObject {
     func clearSession() {
         // Eliminar token del Keychain
         KeychainHelper.deleteToken()
+        
+        // Eliminar currentUser de UserDefaults
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.currentUser)
         
         // Limpiar propiedades
         self.token = nil

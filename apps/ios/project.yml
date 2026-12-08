@@ -9,11 +9,13 @@ targets:
     type: application
     platform: iOS
     sources:
-      - { path: LidarMapper }
+      - path: LidarMapper
+        excludes: [Info.plist]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lidarmapper.app
         INFOPLIST_FILE: LidarMapper/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGNING_ALLOWED: "NO"

@@ -27,13 +27,16 @@ struct ServerSettingsView: View {
                 Section(header: Text("Servidor (LAN / Tailscale)")) {
                     TextField("URL del servidor", text: $settingsStore.serverBaseURL)
                         .keyboardType(.URL)
-                        .autocapitalization(.none)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                     
                     Text("Ejemplo: http://192.168.1.x:3000 o http://100.x.y.z:3000")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     
-                    Button(action: checkHealth) {
+                    Button {
+                        checkHealth()
+                    } label: {
                         Label("Probar conexión (/api/health)", systemImage: "checkmark.circle")
                     }
                     .disabled(isHealthLoading)
@@ -41,26 +44,31 @@ struct ServerSettingsView: View {
                 
                 // SECCIÓN: Autenticación JWT
                 Section(header: Text("Autenticación JWT")) {
-                    if settingsStore.token != nil, let user = settingsStore.currentUser {
+                    if settingsStore.token != nil {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Usuario activo")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
-                            Text(user.email)
+                            Text(settingsStore.currentUser?.email ?? "Sesión activa (token guardado en Keychain)")
                                 .font(.body)
                         }
                         
-                        Button("Cerrar sesión", action: settingsStore.clearSession)
-                            .foregroundColor(.red)
+                        Button("Cerrar sesión") {
+                            settingsStore.clearSession()
+                        }
+                        .foregroundColor(.red)
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
                             TextField("Email", text: $email)
                                 .keyboardType(.emailAddress)
-                                .autocapitalization(.none)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
                             
                             SecureField("Contraseña", text: $password)
                             
-                            Button(action: login) {
+                            Button {
+                                login()
+                            } label: {
                                 if isLoginLoading {
                                     ProgressView()
                                         .progressViewStyle(CircularProgressViewStyle())
@@ -87,12 +95,10 @@ struct ServerSettingsView: View {
                 }
             }
             .navigationTitle("Servidor")
-            .alert(isPresented: $showHealthResult) {
-                Alert(
-                    title: Text("Resultado de conexión"),
-                    message: Text(healthMessage),
-                    dismissButton: .default(Text("OK"))
-                )
+            .alert("Resultado de conexión", isPresented: $showHealthResult) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(healthMessage)
             }
             .alert("Error de autenticación", isPresented: $showLoginAlert) {
                 Button("OK", role: .cancel) {}

@@ -94,17 +94,27 @@ final class OfflineScanStore: ObservableObject {
             fileSize += thumbData.count
         }
         
+        // Validar precisión del GPS y rumbo antes de persistir coordenadas
+        let validHorizontal = (location?.horizontalAccuracy ?? -1) >= 0
+        let validVertical = (location?.verticalAccuracy ?? -1) >= 0
+        let validHeading = (headingDeg != nil && headingDeg! >= 0 && headingDeg! <= 360) ? headingDeg : nil
+
+        let recordLatitude = validHorizontal ? location?.coordinate.latitude : nil
+        let recordLongitude = validHorizontal ? location?.coordinate.longitude : nil
+        let recordAltitude = validHorizontal && validVertical ? location?.altitude : nil
+        let recordHorizontalAccuracy = validHorizontal ? location?.horizontalAccuracy : nil
+
         // Crear record
         let record = LocalScanRecord(
             id: recordID,
             name: name,
             description: description,
             capturedAt: Date(),
-            latitude: location?.coordinate.latitude,
-            longitude: location?.coordinate.longitude,
-            altitude: location?.altitude,
-            headingDeg: headingDeg,
-            horizontalAccuracyM: location?.horizontalAccuracy,
+            latitude: recordLatitude,
+            longitude: recordLongitude,
+            altitude: recordAltitude,
+            headingDeg: validHeading,
+            horizontalAccuracyM: recordHorizontalAccuracy,
             vertexCount: mesh.vertexCount,
             triangleCount: mesh.triangleCount,
             bboxWidth: bbox.size.x,

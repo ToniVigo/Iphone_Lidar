@@ -75,12 +75,14 @@ struct ScannerView: View {
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(.black.opacity(0.65))
+                    .background(Color.black.opacity(0.65))
                     .foregroundColor(.white)
                     .cornerRadius(12)
 
                 HStack(spacing: 16) {
-                    Button(action: toggleScanning) {
+                    Button {
+                        toggleScanning()
+                    } label: {
                         Label(
                             scannerManager.isScanning ? "Pausar" : "Iniciar",
                             systemImage: scannerManager.isScanning ? "pause.circle.fill" : "play.circle.fill"
@@ -89,7 +91,9 @@ struct ScannerView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!LidarScannerManager.isLidarSupported)
 
-                    Button(action: resetScan) {
+                    Button {
+                        resetScan()
+                    } label: {
                         Label("Reiniciar", systemImage: "arrow.clockwise.circle.fill")
                     }
                     .buttonStyle(.bordered)
@@ -136,7 +140,7 @@ struct ScannerView: View {
             }
         )
         .sheet(isPresented: $showingSaveSheet) {
-            NavigationView {
+            NavigationStack {
                 VStack(spacing: 16) {
                     TextField("Nombre del escaneo", text: $scanName)
                         .textFieldStyle(.roundedBorder)
@@ -144,7 +148,9 @@ struct ScannerView: View {
                     TextField("Descripción", text: $scanDescription)
                         .textFieldStyle(.roundedBorder)
                     
-                    Button(action: saveScan) {
+                    Button {
+                        saveScan()
+                    } label: {
                         if isSaving {
                             ProgressView()
                                 .progressViewStyle(CircularProgressViewStyle())
@@ -177,7 +183,6 @@ struct ScannerView: View {
     
     // MARK: - Actions
     
-    @MainActor
     private func toggleScanning() {
         if scannerManager.isScanning {
             scannerManager.pauseScanning()
@@ -186,14 +191,12 @@ struct ScannerView: View {
         }
     }
     
-    @MainActor
     private func resetScan() {
         scannerManager.resetScan()
         scanName = ""
         scanDescription = ""
     }
     
-    @MainActor
     private func saveScan() {
         guard scannerManager.vertexCount > 0 else { return }
         

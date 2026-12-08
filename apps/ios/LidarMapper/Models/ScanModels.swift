@@ -84,16 +84,24 @@ struct ConsolidatedMeshData {
             return (min: .zero, max: .zero, size: .zero)
         }
         
-        var min = positions[0]
-        var max = positions[0]
+        var minVec = positions[0]
+        var maxVec = positions[0]
         
         for pos in positions {
-            min = simd_min(min, pos)
-            max = simd_max(max, pos)
+            minVec = SIMD3<Float>(
+                Swift.min(minVec.x, pos.x),
+                Swift.min(minVec.y, pos.y),
+                Swift.min(minVec.z, pos.z)
+            )
+            maxVec = SIMD3<Float>(
+                Swift.max(maxVec.x, pos.x),
+                Swift.max(maxVec.y, pos.y),
+                Swift.max(maxVec.z, pos.z)
+            )
         }
         
-        let size = max - min
-        return (min: min, max: max, size: size)
+        let size = maxVec - minVec
+        return (min: minVec, max: maxVec, size: size)
     }
 }
 
