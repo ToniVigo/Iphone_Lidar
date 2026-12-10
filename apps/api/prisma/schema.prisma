@@ -17,22 +17,62 @@ model User {
 }
 
 model Zone {
-  id                  String            @id @default(uuid())
+  id                  String                @id @default(uuid())
   name                String
-  description         String            @default("")
+  description         String                @default("")
   latitude            Float?
   longitude           Float?
   altitude            Float?
   headingDeg          Float?
   horizontalAccuracyM Float?
+  captureSource       String                @default("WEB_UPLOAD")
   ownerId             String
-  owner               User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  capturedAt          DateTime          @default(now())
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  owner               User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  capturedAt          DateTime              @default(now())
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
   assets              ScanAsset[]
   measurements        ZoneMeasurement[]
   annotations         ZoneAnnotation[]
+  reconstructionJobs  ReconstructionJob[]
+  detectedInstances   ZoneDetectedInstance[]
+}
+
+model ReconstructionJob {
+  id                String   @id @default(uuid())
+  zoneId            String
+  zone              Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  status            String   @default("QUEUED")
+  progressPct       Int      @default(0)
+  stage             String   @default("En cola")
+  frameCount        Int      @default(0)
+  voxelSizeM        Float    @default(0.025)
+  inputPrefixKey    String
+  resultAssetId     String?
+  errorMessage      String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  completedAt       DateTime?
+  instances         ZoneDetectedInstance[]
+}
+
+model ZoneDetectedInstance {
+  id                String   @id @default(uuid())
+  zoneId            String
+  zone              Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  jobId             String?
+  job               ReconstructionJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  instanceTrackId   Int
+  className         String
+  confidence        Float
+  frameCount        Int      @default(1)
+  voxelCount        Int      @default(1)
+  centroidX         Float
+  centroidY         Float
+  centroidZ         Float
+  boundingBox       Json
+  colorHex          String   @default("#22d3ee")
+  createdAt         DateTime @default(now())
 }
 
 model ScanAsset {

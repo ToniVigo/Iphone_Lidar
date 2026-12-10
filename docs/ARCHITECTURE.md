@@ -192,4 +192,41 @@ Dado que el desarrollo principal se realiza en Windows y sin cuenta Apple Develo
      - `NSCameraUsageDescription` (cámara y LiDAR para ARKit).
      - `NSLocationWhenInUseUsageDescription` (coordenadas GPS y rumbo norte).
      - `NSLocalNetworkUsageDescription` (descubrimiento y envío hacia el servidor en LAN).
-     - `NSAppTransportSecurity` (`NSAllowsLocalNetworking = true` / excepción controlada para HTTP en red local o IP de Tailscale si no se usa HTTPS).
+     - `NSAppTransportSecurity` (`NSAllowsLocalNetworking = true` / excepción controlada para HTTP en red local o IP de Tailscale si no se usa HTTPS`).
+
+---
+
+## 6. Pipeline sin LiDAR en Baja Luminosidad (Captura RGB+VIO Cliente ↔ Reconstrucción IA TSDF Servidor)
+
+```mermaid
+flowchart LR
+    subgraph iOS["Cliente iOS (sin LiDAR)"]
+        A["Módulo A: AVFoundation\n Exposición fija \"1/60s-1/100s\"\n Linterna torchMode\n Filtro luminancia Y 10%-95%"]
+        B["Módulo B: ARKit VIO\n Poses 6DoF\n rawFeaturePoints\n Cola offline multipart\n POST \"/api/zones/reconstruct\""]
+    end
+    subgraph Server["Servidor Fastify + S3 + PostgreSQL"]
+        J["ReconstructionJob"]
+        Z["ZoneDetectedInstance"]
+    end
+    subgraph Worker["Worker Python IA (services/recon-worker)"]
+        C["Módulo C: ONNX Runtime Depth Anything V2 Small\n Calibración lineal D_metric = a * D_rel + b\n rawFeaturePoints"]
+        D["Módulo D: YOLOv8n-seg\n sobre zonas iluminadas"]
+        E["Módulo E: Sparse TSDF Voxel Hashing Semántico\n Marching Cubes → .glb\n Instancias 3D"]
+    end
+    Web["Plataforma Web (apps/web)\n Visor 3D con malla reconstruida\n Cajas delimitadoras 3D de instancias\n Polling en vivo"]
+
+    A -->|Imágenes RGB| B
+    B -->|Multipart POST| J
+    J -->|Solicitud| Worker
+    C -->|Depth estimates| E
+    D -->|Segmentation masks| E
+    E -->|Semantic TSDF| Web
+    Web -->|Polling| J
+```
+
+**Convención de coordenadas cámara ARKit `.landscapeRight` ↔ pinhole/OpenCV ↔ mundo `Y-up`**:
+- La cámara frontal/trasera de iOS en modo `.landscapeRight` entrega imágenes con orientación de retrato invertido desde el punto de vista de OpenCV: el eje X aumenta a la derecha, Y hacia abajo y Z hacia adelante (profundidad).
+- ARKit utiliza un sistema de coordenadas `Y-up` con mano derecha para el mundo 3D (eje vertical hacia arriba, -Z al Norte, escala 1 unidad = 1 metro).
+- La conversión de cámara a mundo aplica la transformación de calibración intrínseca (matriz de distorsión y focal length ARKit) seguida de un cambio de base: se invierte el eje Y de la cámara (ARKit Y-up → OpenCV Y-down) y se rota -90° alrededor del eje X para alinear el eje Z de la cámara con el eje -Z del mundo ARKit, quedando finalmente el sistema compatible con glTF 2.0 y Three.js.
+
+---

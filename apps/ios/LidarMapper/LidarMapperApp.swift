@@ -14,6 +14,7 @@ struct LidarMapperApp: App {
     @StateObject private var offlineStore = OfflineScanStore()
     @StateObject private var locationManager = LocationHeadingManager()
     @StateObject private var scannerManager = LidarScannerManager()
+    @StateObject private var visionCaptureManager = LowLightVisionCaptureManager()
     
     // MARK: - Body
     
@@ -28,6 +29,7 @@ struct LidarMapperApp: App {
                     .environmentObject(scannerManager)
                     .environmentObject(locationManager)
                     .environmentObject(offlineStore)
+                    .environmentObject(visionCaptureManager)
                 
                 // Pestaña 2: Biblioteca
                 ScanLibraryView()
@@ -48,6 +50,7 @@ struct LidarMapperApp: App {
             .environmentObject(offlineStore)
             .environmentObject(locationManager)
             .environmentObject(scannerManager)
+            .environmentObject(visionCaptureManager)
             .onAppear {
                 // Solicitar permisos de ubicación al iniciar
                 locationManager.requestPermissionsAndStart()

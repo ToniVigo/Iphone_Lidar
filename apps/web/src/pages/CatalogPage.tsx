@@ -38,6 +38,31 @@ function formatDimensions(zone: ZoneSummary): string | null {
   return `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
 }
 
+function getCaptureSourceLabel(source: ZoneSummary["captureSource"] | undefined): string {
+  switch (source) {
+    case "LIDAR_IOS":
+      return "LiDAR iOS";
+    case "RGB_VIO_IOS":
+      return "Baja Luz IA";
+    case "WEB_UPLOAD":
+      return "Web";
+    default:
+      return "Web";
+  }
+}
+
+function getCaptureSourceBadgeClass(source: ZoneSummary["captureSource"] | undefined): string {
+  switch (source) {
+    case "LIDAR_IOS":
+      return "border-cyan-500/25 bg-slate-950/70 text-cyan-200/90";
+    case "RGB_VIO_IOS":
+      return "border-violet-500/25 bg-slate-950/70 text-violet-200/90";
+    case "WEB_UPLOAD":
+    default:
+      return "border-slate-600/40 bg-slate-950/70 text-slate-300/90";
+  }
+}
+
 function getZoneLocationLabel(zone: ZoneSummary): string | null {
   if (zone.latitude == null || zone.longitude == null) return null;
   return `${zone.latitude.toFixed(5)}, ${zone.longitude.toFixed(5)}`;
@@ -250,6 +275,11 @@ export function CatalogPage() {
             const hasGps = zone.latitude != null && zone.longitude != null;
             const locationLabel = getZoneLocationLabel(zone);
             const isDeleting = deletingId === zone.id;
+            const captureSourceLabel = getCaptureSourceLabel(zone.captureSource);
+            const captureSourceBadgeClass = getCaptureSourceBadgeClass(zone.captureSource);
+            const latestJob = zone.latestReconstructionJob;
+            const isJobActive = latestJob?.status === "QUEUED" || latestJob?.status === "PROCESSING";
+            const isJobFailed = latestJob?.status === "FAILED";
 
             return (
               <article
@@ -296,6 +326,15 @@ export function CatalogPage() {
                         GPS
                       </Link>
                     )}
+                  </div>
+
+                  <div className="absolute right-3 top-3">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-medium tracking-wide backdrop-blur ${captureSourceBadgeClass}`}
+                      title={`Origen de captura: ${captureSourceLabel}`}
+                    >
+                      {captureSourceLabel}
+                    </span>
                   </div>
                 </div>
 
@@ -345,7 +384,51 @@ export function CatalogPage() {
                         </span>
                       </>
                     )}
+                    {zone.detectedInstanceCount > 0 && (
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-violet-500/25 bg-violet-500/10 px-2 py-1 text-[11px] font-medium text-violet-200">
+                        <span className="h-1.5 w-1.5 rounded-full bg-violet-400" aria-hidden="true" />
+                        {zone.detectedInstanceCount} instancias IA
+                      </span>
+                    )}
                   </div>
+
+                  {(isJobActive || isJobFailed) && latestJob && (
+                    <div
+                      className={`mt-3 rounded-lg border px-3 py-2 text-[11px] ${
+                        isJobFailed
+                          ? "border-rose-500/25 bg-rose-500/10 text-rose-200"
+                          : "border-amber-500/25 bg-amber-500/10 text-amber-100"
+                      }`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {isJobFailed ? (
+                        <div className="flex items-center gap-2">
+                          <span className="h-1.5 w-1.5 flex-none rounded-full bg-rose-400" aria-hidden="true" />
+                          <span className="font-medium">Error en reconstrucción IA</span>
+                          <span className="truncate text-rose-200/80">
+                            {latestJob.errorMessage ? `· ${latestJob.errorMessage}` : "· Revisa el estado en el visor"}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="inline-flex items-center gap-2 font-medium">
+                              <RefreshCw className="h-3 w-3 animate-spin text-amber-300" aria-hidden="true" />
+                              IA {latestJob.progressPct}% · {latestJob.stage}
+                            </span>
+                            <span className="text-amber-200/80">{latestJob.status === "QUEUED" ? "En cola" : "Procesando"}</span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-slate-950/60">
+                            <div
+                              className="h-full rounded-full bg-amber-400 transition-all"
+                              style={{ width: `${Math.max(0, Math.min(100, latestJob.progressPct))}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mt-4 flex items-center gap-3 border-t border-slate-800/80 pt-3 text-[11px] text-slate-400">
                     <span className="inline-flex items-center gap-1.5">

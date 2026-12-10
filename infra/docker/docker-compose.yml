@@ -40,6 +40,21 @@ services:
       timeout: 5s
       retries: 15
 
+  recon-worker:
+    build: ../../services/recon-worker
+    container_name: lidar-mapper-recon-worker
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      API_BASE_URL: ${RECON_API_BASE_URL:-http://host.docker.internal:3000}
+      RECON_WORKER_SECRET: ${RECON_WORKER_SECRET:-lidar_recon_worker_dev_secret}
+      MODEL_CACHE_DIR: /models
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - lidar_recon_models:/models
+
 volumes:
   lidar_postgres_data:
   lidar_s3_data:
+  lidar_recon_models:

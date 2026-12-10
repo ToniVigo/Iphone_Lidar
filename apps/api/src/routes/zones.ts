@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, ReconstructionJob as ReconstructionJobModel, ZoneDetectedInstance as ZoneDetectedInstanceModel } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { extname } from "node:path";
 import {
@@ -8,12 +8,16 @@ import {
   UpdateZoneSchema,
   type AnnotationCategory,
   type BoundingBox3D,
+  type CaptureSource,
   type CreateZoneMetadata,
+  type ReconstructionJob,
+  type ReconstructionStatus,
   type ScanAsset as ScanAssetDto,
   type ScanFormat,
   type Vec3,
   type ZoneAnnotation as ZoneAnnotationDto,
   type ZoneDetail,
+  type ZoneDetectedInstance,
   type ZoneMeasurement as ZoneMeasurementDto,
   type ZoneSummary,
 } from "@lidar-mapper/shared";
@@ -35,7 +39,7 @@ const THUMBNAIL_MIME_TYPES = new Set([
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isUuid(value: string): boolean {
+export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
 
@@ -46,6 +50,8 @@ const zoneRelations = {
     orderBy: { createdAt: "asc" },
     include: { attachments: { orderBy: { createdAt: "asc" } } },
   },
+  reconstructionJobs: { orderBy: { createdAt: "desc" } },
+  detectedInstances: { orderBy: { confidence: "desc" } },
 } satisfies Prisma.ZoneInclude;
 
 type ZoneWithRelations = Prisma.ZoneGetPayload<{
@@ -53,6 +59,8 @@ type ZoneWithRelations = Prisma.ZoneGetPayload<{
     assets: true;
     measurements: true;
     annotations: { include: { attachments: true } };
+    reconstructionJobs: true;
+    detectedInstances: true;
   };
 }>;
 type ScanAssetModel = ZoneWithRelations["assets"][number];
@@ -69,17 +77,17 @@ interface MultipartUploadParts {
   thumbnailMimeType: string | null;
 }
 
-function createHttpError(statusCode: number, message: string): Error {
+export function createHttpError(statusCode: number, message: string): Error {
   const error = new Error(message) as Error & { statusCode: number };
   error.statusCode = statusCode;
   return error;
 }
 
-function toIsoString(value: Date): string {
+export function toIsoString(value: Date): string {
   return value.toISOString();
 }
 
-function parseBoundingBox(value: Prisma.JsonValue | null): BoundingBox3D | null {
+export function parseBoundingBox(value: Prisma.JsonValue | null): BoundingBox3D | null {
   if (value === null || typeof value !== "object") {
     return null;
   }
@@ -149,7 +157,7 @@ function isS3NotFoundError(error: unknown): boolean {
   );
 }
 
-function serializeAsset(asset: ScanAssetModel): ScanAssetDto {
+export function serializeAsset(asset: ScanAssetModel): ScanAssetDto {
   return {
     id: asset.id,
     zoneId: asset.zoneId,
@@ -210,7 +218,51 @@ function serializeAnnotation(
   };
 }
 
-function serializeZoneSummary(zone: ZoneWithRelations): ZoneSummary {
+export function serializeReconstructionJob(
+  job: ReconstructionJobModel,
+  detectedInstanceCount: number
+): ReconstructionJob {
+  return {
+    id: job.id,
+    zoneId: job.zoneId,
+    status: job.status as ReconstructionStatus,
+    progressPct: job.progressPct,
+    stage: job.stage,
+    frameCount: job.frameCount,
+    voxelSizeM: job.voxelSizeM,
+    resultAssetId: job.resultAssetId,
+    detectedInstanceCount,
+    errorMessage: job.errorMessage,
+    createdAt: toIsoString(job.createdAt),
+    updatedAt: toIsoString(job.updatedAt),
+    completedAt: job.completedAt ? toIsoString(job.completedAt) : null,
+  };
+}
+
+export function serializeDetectedInstance(
+  inst: ZoneDetectedInstanceModel
+): ZoneDetectedInstance {
+  return {
+    id: inst.id,
+    zoneId: inst.zoneId,
+    instanceTrackId: inst.instanceTrackId,
+    className: inst.className,
+    confidence: inst.confidence,
+    frameCount: inst.frameCount,
+    voxelCount: inst.voxelCount,
+    centroid: { x: inst.centroidX, y: inst.centroidY, z: inst.centroidZ },
+    boundingBox:
+      parseBoundingBox(inst.boundingBox) ?? {
+        min: { x: inst.centroidX, y: inst.centroidY, z: inst.centroidZ },
+        max: { x: inst.centroidX, y: inst.centroidY, z: inst.centroidZ },
+        size: { x: 0, y: 0, z: 0 },
+      },
+    colorHex: inst.colorHex,
+    createdAt: toIsoString(inst.createdAt),
+  };
+}
+
+export function serializeZoneSummary(zone: ZoneWithRelations): ZoneSummary {
   const primaryAsset =
     zone.assets.length > 0 ? serializeAsset(zone.assets[0]!) : null;
 
@@ -230,19 +282,32 @@ function serializeZoneSummary(zone: ZoneWithRelations): ZoneSummary {
     primaryAsset,
     measurementCount: zone.measurements.length,
     annotationCount: zone.annotations.length,
+    captureSource: (zone.captureSource as CaptureSource) ?? "WEB_UPLOAD",
+    detectedInstanceCount: zone.detectedInstances.length,
+    latestReconstructionJob:
+      zone.reconstructionJobs.length > 0
+        ? serializeReconstructionJob(
+            zone.reconstructionJobs[0]!,
+            zone.detectedInstances.length
+          )
+        : null,
   };
 }
 
-function serializeZoneDetail(zone: ZoneWithRelations): ZoneDetail {
+export function serializeZoneDetail(zone: ZoneWithRelations): ZoneDetail {
   return {
     ...serializeZoneSummary(zone),
     assets: zone.assets.map(serializeAsset),
     measurements: zone.measurements.map(serializeMeasurement),
     annotations: zone.annotations.map(serializeAnnotation),
+    detectedInstances: zone.detectedInstances.map(serializeDetectedInstance),
+    reconstructionJobs: zone.reconstructionJobs.map((j) =>
+      serializeReconstructionJob(j, zone.detectedInstances.length)
+    ),
   };
 }
 
-async function findZoneWithRelations(
+export async function findZoneWithRelations(
   id: string
 ): Promise<ZoneWithRelations | null> {
   return prisma.zone.findUnique({
@@ -300,7 +365,7 @@ async function readMultipartParts(
   };
 }
 
-function parseZoneMetadata(rawMetadata: string | null): CreateZoneMetadata {
+export function parseZoneMetadata(rawMetadata: string | null): CreateZoneMetadata {
   if (rawMetadata === null || rawMetadata.trim().length === 0) {
     throw createHttpError(
       400,
@@ -321,9 +386,10 @@ function parseZoneMetadata(rawMetadata: string | null): CreateZoneMetadata {
   return CreateZoneMetadataSchema.parse(parsedJson);
 }
 
-function buildZoneCreateData(
+export function buildZoneCreateData(
   metadata: CreateZoneMetadata,
-  ownerId: string
+  ownerId: string,
+  captureSourceOverride?: CaptureSource
 ): Prisma.ZoneUncheckedCreateInput {
   return {
     name: metadata.name,
@@ -333,6 +399,7 @@ function buildZoneCreateData(
     altitude: metadata.altitude ?? null,
     headingDeg: metadata.headingDeg ?? null,
     horizontalAccuracyM: metadata.horizontalAccuracyM ?? null,
+    captureSource: captureSourceOverride ?? metadata.captureSource ?? "WEB_UPLOAD",
     ownerId,
     capturedAt: metadata.capturedAt
       ? new Date(metadata.capturedAt)
@@ -340,7 +407,7 @@ function buildZoneCreateData(
   };
 }
 
-async function persistScanAsset(params: {
+export async function persistScanAsset(params: {
   zoneId: string;
   modelBuffer: Buffer;
   inspected: InspectedMesh;
@@ -420,7 +487,11 @@ export async function registerZoneRoutes(
 
           const zone = await prisma.zone.create({
             data: {
-              ...buildZoneCreateData(metadata, request.user.sub),
+              ...buildZoneCreateData(
+                metadata,
+                request.user.sub,
+                metadata.captureSource ?? "LIDAR_IOS"
+              ),
               id: randomUUID(),
             },
           });
@@ -442,7 +513,11 @@ export async function registerZoneRoutes(
         }
 
         const zone = await prisma.zone.create({
-          data: buildZoneCreateData(metadata, request.user.sub),
+          data: buildZoneCreateData(
+            metadata,
+            request.user.sub,
+            metadata.captureSource ?? (parts.modelBuffer !== null ? "LIDAR_IOS" : "WEB_UPLOAD")
+          ),
         });
 
         const created = await findZoneWithRelations(zone.id);

@@ -73,6 +73,7 @@ struct ScanRowView: View {
     @EnvironmentObject var settingsStore: AppSettingsStore
     
     @State private var isUploading = false
+    @State private var isRefreshingStatus = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -87,7 +88,7 @@ struct ScanRowView: View {
                 } else {
                     ZStack {
                         Color.gray.opacity(0.3)
-                        Image(systemName: "cube")
+                        Image(systemName: record.captureMode == .lowLightVision ? "flashlight.on.fill" : "cube")
                             .font(.title2)
                             .foregroundColor(.secondary)
                     }
@@ -96,16 +97,41 @@ struct ScanRowView: View {
                 }
                 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(record.name)
-                        .font(.headline)
+                    HStack(spacing: 6) {
+                        if record.captureMode == .lowLightVision {
+                            Image(systemName: "flashlight.on.fill")
+                                .font(.caption)
+                                .foregroundColor(.orange)
+                        }
+                        Text(record.name)
+                            .font(.headline)
+                    }
                     
-                    Text("\(record.vertexCount) vértices, \(record.triangleCount) triángulos")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    Text(String(format: "%.1f × %.1f × %.1f m", record.bboxWidth, record.bboxHeight, record.bboxDepth))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    if record.captureMode == .lowLightVision {
+                        Text("Baja Luz IA · \(record.visionFrameCount) fotogramas · Reconstrucción en servidor")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        
+                        if let status = record.remoteReconstructionStatus {
+                            Text("Estado IA: \(status)\(statusProgressSuffix(status: status))")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        
+                        if record.remoteReconstructionStatus == "COMPLETED" {
+                            Text("Mapa 3D e instancias disponibles en Visor Web")
+                                .font(.caption)
+                                .foregroundColor(.green)
+                        }
+                    } else {
+                        Text("\(record.vertexCount) vértices, \(record.triangleCount) triángulos")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        
+                        Text(String(format: "%.1f × %.1f × %.1f m", record.bboxWidth, record.bboxHeight, record.bboxDepth))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                     
                     Text(ByteCountFormatter.string(fromByteCount: Int64(record.fileSizeBytes), countStyle: .file))
                         .font(.caption)
@@ -133,10 +159,29 @@ struct ScanRowView: View {
                         .progressViewStyle(CircularProgressViewStyle())
                 }
                 
-                ShareLink(item: offlineStore.glbFileURL(for: record)) {
-                    Label("Compartir", systemImage: "square.and.arrow.up")
+                if record.captureMode == .lowLightVision,
+                   record.remoteZoneId != nil,
+                   settingsStore.token != nil {
+                    Button {
+                        refreshStatus()
+                    } label: {
+                        if isRefreshingStatus {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle())
+                        } else {
+                            Label("Actualizar estado IA", systemImage: "arrow.clockwise")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isRefreshingStatus)
                 }
-                .buttonStyle(.bordered)
+                
+                if record.captureMode != .lowLightVision {
+                    ShareLink(item: offlineStore.glbFileURL(for: record)) {
+                        Label("Compartir", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
         }
         .padding(.vertical, 4)
@@ -158,6 +203,30 @@ struct ScanRowView: View {
                 isUploading = false
             }
         }
+    }
+    
+    private func refreshStatus() {
+        guard let token = settingsStore.token else { return }
+        
+        Task {
+            isRefreshingStatus = true
+            await offlineStore.refreshReconstructionStatus(
+                for: record,
+                baseURL: settingsStore.normalizedBaseURL,
+                token: token
+            )
+            await MainActor.run {
+                isRefreshingStatus = false
+            }
+        }
+    }
+    
+    private func statusProgressSuffix(status: String) -> String {
+        guard let progress = record.remoteReconstructionProgress else { return "" }
+        if status == "COMPLETED" || status == "FAILED" {
+            return " · \(progress)%"
+        }
+        return " · \(progress)%"
     }
 }
 

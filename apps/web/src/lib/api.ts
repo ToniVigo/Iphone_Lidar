@@ -6,9 +6,11 @@ import type {
   CreateZoneMetadata,
   LoginRequest,
   LoginResponse,
+  ReconstructionJob,
   ScanAsset,
   UpdateZone,
   ZoneAnnotation,
+  ZoneDetectedInstance,
   ZoneDetail,
   ZoneMeasurement,
   ZoneSummary,
@@ -327,4 +329,33 @@ export async function apiUploadAnnotationAttachment(
       body: formData,
     },
   );
+}
+
+export async function apiGetZoneReconstruction(
+  token: string,
+  zoneId: string,
+): Promise<{
+  zoneId: string;
+  latestJob: ReconstructionJob | null;
+  primaryAsset: ScanAsset | null;
+  detectedInstances: ZoneDetectedInstance[];
+}> {
+  return requestJson(`/api/zones/${encodeURIComponent(zoneId)}/reconstruction`, {
+    method: "GET",
+    headers: authHeaders(token),
+  });
+}
+
+export async function apiListZoneInstances(
+  token: string,
+  zoneId: string,
+): Promise<ZoneDetectedInstance[]> {
+  const data = await requestJson<{ instances: ZoneDetectedInstance[] }>(
+    `/api/zones/${encodeURIComponent(zoneId)}/instances`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+    },
+  );
+  return data.instances;
 }

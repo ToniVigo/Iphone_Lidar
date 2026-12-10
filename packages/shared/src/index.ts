@@ -6,6 +6,9 @@ export * from "./auth.js";
 // Geometría 3D y coordenadas GPS
 export * from "./geometry.js";
 
+// Reconstrucción 3D RGB+VIO
+export * from "./reconstruction.js";
+
 // Tipos y funciones de medición
 export * from "./measurement.js";
 

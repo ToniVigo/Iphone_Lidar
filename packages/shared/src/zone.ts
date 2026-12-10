@@ -5,6 +5,11 @@ import {
 } from "./geometry.js";
 import { ZoneMeasurementSchema } from "./measurement.js";
 import { ZoneAnnotationSchema } from "./annotation.js";
+import {
+  CaptureSourceSchema,
+  ReconstructionJobSchema,
+  ZoneDetectedInstanceSchema,
+} from "./reconstruction.js";
 
 // Formatos de escaneo admitidos
 export const ScanFormatSchema = z.enum(["GLB", "OBJ"]);
@@ -32,6 +37,7 @@ export const CreateZoneMetadataSchema = GpsCoordinatesSchema.extend({
   name: z.string().trim().min(1).max(160),
   description: z.string().max(4000).default(""),
   capturedAt: z.string().datetime().optional(),
+  captureSource: CaptureSourceSchema.optional(),
 });
 
 export type CreateZoneMetadata = z.infer<typeof CreateZoneMetadataSchema>;
@@ -57,6 +63,9 @@ export const ZoneSummarySchema = GpsCoordinatesSchema.extend({
   primaryAsset: ScanAssetSchema.nullable(),
   measurementCount: z.number().int().nonnegative(),
   annotationCount: z.number().int().nonnegative(),
+  captureSource: CaptureSourceSchema.default("WEB_UPLOAD"),
+  detectedInstanceCount: z.number().int().nonnegative().default(0),
+  latestReconstructionJob: ReconstructionJobSchema.nullable().default(null),
 });
 
 export type ZoneSummary = z.infer<typeof ZoneSummarySchema>;
@@ -66,6 +75,8 @@ export const ZoneDetailSchema = ZoneSummarySchema.extend({
   assets: z.array(ScanAssetSchema),
   measurements: z.array(ZoneMeasurementSchema),
   annotations: z.array(ZoneAnnotationSchema),
+  detectedInstances: z.array(ZoneDetectedInstanceSchema).default([]),
+  reconstructionJobs: z.array(ReconstructionJobSchema).default([]),
 });
 
 export type ZoneDetail = z.infer<typeof ZoneDetailSchema>;

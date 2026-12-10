@@ -10,6 +10,7 @@ import { registerAuthRoutes } from "./routes/auth.js";
 import { registerZoneRoutes } from "./routes/zones.js";
 import { registerMeasurementRoutes } from "./routes/measurements.js";
 import { registerAnnotationRoutes } from "./routes/annotations.js";
+import { registerReconstructionRoutes } from "./routes/reconstructions.js";
 
 const IPV4_PATTERN = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
@@ -85,7 +86,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(multipart, {
     limits: {
       fileSize: config.MAX_UPLOAD_MB * 1024 * 1024,
-      files: 5,
+      files: 210,
+      fieldSize: 10 * 1024 * 1024,
     },
   });
 
@@ -116,6 +118,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerZoneRoutes(app);
   await registerMeasurementRoutes(app);
   await registerAnnotationRoutes(app);
+  await registerReconstructionRoutes(app);
 
   return app;
 }

@@ -9,6 +9,7 @@ import {
   type Vec3,
   type ZoneMeasurement,
   type ZoneAnnotation,
+  type ZoneDetectedInstance,
 } from "@lidar-mapper/shared";
 
 export interface SceneOverlays3DProps {
@@ -20,6 +21,10 @@ export interface SceneOverlays3DProps {
   selectedAnnotationId: string | null;
   pendingPin: Vec3 | null;
   onSelectAnnotation: (id: string) => void;
+  detectedInstances?: ZoneDetectedInstance[];
+  showInstances?: boolean;
+  selectedInstanceId?: string | null;
+  onSelectInstance?: (id: string) => void;
 }
 
 const DISTANCE_COLOR = "#22d3ee"; // cian
@@ -215,6 +220,128 @@ function AnnotationPin({
   );
 }
 
+function DetectedInstanceBox({
+  inst,
+  isSelected,
+  onSelect,
+}: {
+  inst: ZoneDetectedInstance;
+  isSelected: boolean;
+  onSelect?: (id: string) => void;
+}) {
+  const { min, max, size } = inst.boundingBox;
+
+  const handleLineClick = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    onSelect?.(inst.id);
+  };
+
+  const edges: [number, number, number][][] = [
+    // base (min.y)
+    [
+      [min.x, min.y, min.z],
+      [max.x, min.y, min.z],
+    ],
+    [
+      [max.x, min.y, min.z],
+      [max.x, min.y, max.z],
+    ],
+    [
+      [max.x, min.y, max.z],
+      [min.x, min.y, max.z],
+    ],
+    [
+      [min.x, min.y, max.z],
+      [min.x, min.y, min.z],
+    ],
+    // top (max.y)
+    [
+      [min.x, max.y, min.z],
+      [max.x, max.y, min.z],
+    ],
+    [
+      [max.x, max.y, min.z],
+      [max.x, max.y, max.z],
+    ],
+    [
+      [max.x, max.y, max.z],
+      [min.x, max.y, max.z],
+    ],
+    [
+      [min.x, max.y, max.z],
+      [min.x, max.y, min.z],
+    ],
+    // verticals
+    [
+      [min.x, min.y, min.z],
+      [min.x, max.y, min.z],
+    ],
+    [
+      [max.x, min.y, min.z],
+      [max.x, max.y, min.z],
+    ],
+    [
+      [max.x, min.y, max.z],
+      [max.x, max.y, max.z],
+    ],
+    [
+      [min.x, min.y, max.z],
+      [min.x, max.y, max.z],
+    ],
+  ];
+
+  const labelPos: [number, number, number] = [
+    (min.x + max.x) / 2,
+    max.y + 0.08,
+    (min.z + max.z) / 2,
+  ];
+
+  return (
+    <group>
+      {edges.map((points, idx) => (
+        <Line
+          key={`${inst.id}-edge-${idx}`}
+          points={points}
+          color={inst.colorHex}
+          lineWidth={isSelected ? 3 : 1.75}
+          onClick={handleLineClick}
+        />
+      ))}
+      <Html position={labelPos} center distanceFactor={10}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect?.(inst.id);
+          }}
+          className={[
+            "max-w-[220px] rounded-md border px-2 py-1 text-left text-[11px] shadow-lg backdrop-blur-sm transition-colors",
+            "focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400",
+            isSelected
+              ? "border-white/70 bg-slate-900/95 text-white ring-1 ring-white/30"
+              : "border-slate-600/60 bg-slate-950/85 text-slate-100 hover:bg-slate-900/95",
+          ].join(" ")}
+          style={{ pointerEvents: "auto", borderColor: isSelected ? inst.colorHex : undefined }}
+          title={`${inst.className} #${inst.instanceTrackId}`}
+        >
+          <span
+            className="mb-0.5 inline-block rounded px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-white"
+            style={{ backgroundColor: inst.colorHex }}
+          >
+            {inst.className} #{inst.instanceTrackId}
+          </span>
+          <span className="block truncate font-medium">
+            {size.x.toFixed(2)}×{size.y.toFixed(2)}×{size.z.toFixed(2)} m
+          </span>
+          <span className="block text-[10px] text-slate-300">
+            {Math.round(inst.confidence * 100)}%
+          </span>
+        </button>
+      </Html>
+    </group>
+  );
+}
+
 export function SceneOverlays3D({
   measurements,
   draftPoints,
@@ -224,6 +351,10 @@ export function SceneOverlays3D({
   selectedAnnotationId,
   pendingPin,
   onSelectAnnotation,
+  detectedInstances = [],
+  showInstances = true,
+  selectedInstanceId = null,
+  onSelectInstance,
 }: SceneOverlays3DProps) {
   const draftRenderPoints = useMemo(() => {
     if (!draftMode || draftPoints.length === 0) return [] as Vec3[];
@@ -370,6 +501,18 @@ export function SceneOverlays3D({
           onSelect={onSelectAnnotation}
         />
       ))}
+
+      {/* Instancias detectadas (bbox 3D) */}
+      {showInstances &&
+        detectedInstances.length > 0 &&
+        detectedInstances.map((inst) => (
+          <DetectedInstanceBox
+            key={inst.id}
+            inst={inst}
+            isSelected={selectedInstanceId === inst.id}
+            onSelect={onSelectInstance}
+          />
+        ))}
     </group>
   );
 }

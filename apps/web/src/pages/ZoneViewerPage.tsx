@@ -27,6 +27,7 @@ import {
   type CreateMeasurement,
   type Vec3,
   type ZoneDetail,
+  type ZoneDetectedInstance,
 } from "@lidar-mapper/shared";
 import { FirstPersonRig } from "../components/viewer/FirstPersonRig";
 import { ZoneModelMesh, type ShadingMode } from "../components/viewer/ZoneModelMesh";
@@ -37,6 +38,7 @@ import {
   apiDeleteAnnotation,
   apiDeleteMeasurement,
   apiGetZone,
+  apiGetZoneReconstruction,
   apiUploadAnnotationAttachment,
   apiUploadZoneAsset,
   resolveAuthenticatedMediaUrl,
@@ -45,7 +47,7 @@ import { useAuthStore } from "../store/auth-store";
 
 type ToolMode = "navigate" | "measure_distance" | "measure_area" | "annotate";
 type CameraMode = "orbit" | "fps";
-type PanelTab = "summary" | "measurements" | "annotations";
+type PanelTab = "summary" | "measurements" | "annotations" | "instances";
 
 const CATEGORY_OPTIONS: { value: AnnotationCategory; label: string }[] = [
   { value: "INFO", label: "Info" },
@@ -90,6 +92,8 @@ export function ZoneViewerPage() {
   const [cameraMode, setCameraMode] = useState<CameraMode>("orbit");
   const [shadingMode, setShadingMode] = useState<ShadingMode>("original");
   const [showGrid, setShowGrid] = useState(true);
+  const [showInstances, setShowInstances] = useState(true);
+  const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
   const [lightIntensity, setLightIntensity] = useState(1.1);
   const [activeTab, setActiveTab] = useState<PanelTab>("summary");
 
@@ -140,6 +144,35 @@ export function ZoneViewerPage() {
   useEffect(() => {
     void loadZone();
   }, [loadZone]);
+
+  // Polling del trabajo de reconstrucción IA mientras esté en curso.
+  useEffect(() => {
+    if (!token || !id) return;
+    const job = zone?.latestReconstructionJob;
+    if (job?.status !== "QUEUED" && job?.status !== "PROCESSING") return;
+
+    const timer = setTimeout(async () => {
+      try {
+        const data = await apiGetZoneReconstruction(token, id);
+        setZone((prev) =>
+          prev
+            ? {
+                ...prev,
+                latestReconstructionJob: data.latestJob,
+                detectedInstances: data.detectedInstances,
+              }
+            : prev,
+        );
+        if (data.latestJob?.status === "COMPLETED" || data.latestJob?.status === "FAILED") {
+          void loadZone();
+        }
+      } catch {
+        // Ignora errores de polling; se reintenta en el siguiente ciclo.
+      }
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [token, id, zone?.latestReconstructionJob]);
 
   // Limpia hover al cambiar de herramienta (requisito).
   useEffect(() => {
@@ -476,6 +509,7 @@ export function ZoneViewerPage() {
   }
 
   const modelUrl = primaryAsset ? resolveAuthenticatedMediaUrl(primaryAsset.modelUrl, token) : null;
+  const reconstructionJob = zone?.latestReconstructionJob ?? null;
 
   return (
     <div className="space-y-4">
@@ -603,6 +637,15 @@ export function ZoneViewerPage() {
                   />
                   Grilla métrica
                 </label>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={showInstances}
+                    onChange={(e) => setShowInstances(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
+                  />
+                  Cajas IA 3D
+                </label>
 
                 <label className="flex items-center gap-2 text-xs text-slate-300">
                   <span className="text-slate-500">Luz</span>
@@ -664,6 +707,13 @@ export function ZoneViewerPage() {
                   annotations={zone.annotations}
                   selectedAnnotationId={selectedAnnotationId}
                   pendingPin={pendingPin}
+                  detectedInstances={zone.detectedInstances}
+                  showInstances={showInstances}
+                  selectedInstanceId={selectedInstanceId}
+                  onSelectInstance={(iid) => {
+                    setSelectedInstanceId(iid);
+                    setActiveTab("instances");
+                  }}
                   onSelectAnnotation={(aid) => {
                     setSelectedAnnotationId(aid);
                     setActiveTab("annotations");
@@ -691,6 +741,21 @@ export function ZoneViewerPage() {
                     <Box className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <h3 className="mt-4 text-base font-semibold text-slate-100">Esta zona no tiene modelo 3D</h3>
+                  {reconstructionJob?.status === "QUEUED" || reconstructionJob?.status === "PROCESSING" ? (
+                    <div className="mt-4 space-y-2">
+                      <p className="text-sm text-slate-300">
+                        Reconstrucción IA en servidor: {reconstructionJob.progressPct}% ·
+                        {reconstructionJob.stage}
+                      </p>
+                      <div className="w-full h-1.5 rounded-full border border-slate-700 bg-slate-950">
+                        <div className="h-full bg-cyan-500" style={{ width: `${reconstructionJob.progressPct}%` }} />
+                      </div>
+                    </div>
+                  ) : reconstructionJob?.status === "FAILED" ? (
+                    <p className="mt-4 text-sm text-rose-400">
+                      {reconstructionJob?.errorMessage ?? "Error en la reconstrucción."}
+                    </p>
+                  ) : null}
                   <p className="mt-2 text-sm text-slate-400">
                     Sube un archivo GLB u OBJ desde la pestaña <span className="text-slate-200">Resumen</span> para visualizar la malla y usar mediciones/anotaciones.
                   </p>
@@ -714,6 +779,7 @@ export function ZoneViewerPage() {
               { key: "summary", label: "Resumen" },
               { key: "measurements", label: `Mediciones (${zone.measurements.length})` },
               { key: "annotations", label: `Anotaciones (${zone.annotations.length})` },
+              { key: "instances", label: `Instancias (${zone.detectedInstances.length})` },
             ] as const).map((tab) => (
               <button
                 key={tab.key}
@@ -1148,6 +1214,64 @@ export function ZoneViewerPage() {
                     </ul>
                   )}
                 </div>
+              </div>
+            )}
+
+            {activeTab === "instances" && (
+              <div className="space-y-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Instancias detectadas por IA
+                </p>
+                {zone.detectedInstances.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-slate-800 px-3 py-4 text-sm text-slate-400">
+                    No hay instancias detectadas en esta zona.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {zone.detectedInstances.map((inst: ZoneDetectedInstance) => (
+                      <li
+                        key={inst.id}
+                        className={`rounded-lg border p-3 ${
+                          selectedInstanceId === inst.id
+                            ? "border-cyan-500/50 bg-cyan-500/5"
+                            : "border-slate-800 bg-slate-950/40"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1" onClick={() => setSelectedInstanceId(inst.id)}>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="inline-block h-2 w-2 rounded"
+                                style={{ backgroundColor: inst.colorHex }}
+                                aria-hidden="true"
+                              />
+                              <p className="text-sm font-medium text-slate-100 truncate">
+                                {inst.className} #{inst.instanceTrackId}
+                              </p>
+                            </div>
+                            <p className="mt-1 text-xs text-slate-400">
+                              {Math.round(inst.confidence * 100)}% ·
+                              {inst.boundingBox.size.x.toFixed(2)}×{inst.boundingBox.size.y.toFixed(2)}×{inst.boundingBox.size.z.toFixed(2)} m ·
+                              {inst.voxelCount} vóxeles
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPendingPin(inst.centroid);
+                              setAnnotationTitle(`${inst.className} #${inst.instanceTrackId}`);
+                              setActiveTab("annotations");
+                            }}
+                            className="rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+                          >
+                            Crear POI aquí
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>

@@ -39,6 +39,7 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default("7d"),
   ADMIN_EMAIL: z.string().email(),
   ADMIN_PASSWORD: z.string().min(1),
+  RECON_WORKER_SECRET: z.string().min(8).default("lidar_recon_worker_dev_secret"),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

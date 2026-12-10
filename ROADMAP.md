@@ -87,3 +87,23 @@ Construir una plataforma completa de mapeo 3D compuesta por:
 - [x] Completar optimización base (streams/archivos binarios GLB compactos, malla 3D con BVH en visor) y guía de instalación y uso en `README.md`.
 
 **Criterio de validación:** Flujo completo verificado en dispositivo físico iPhone con LiDAR conectado al servidor en Windows por LAN y por Tailscale.
+    ---
+
+    ## Fase 6 — Mapeado 3D de Instancias en Baja Luminosidad para Dispositivos sin LiDAR (Cliente RGB+VIO + Servidor IA TSDF)
+
+    **Objetivo:** Implementar un pipeline de reconstrucción 3D en baja luminosidad que use captura RGB+VIO en el cliente iOS y reconstrucción TSDF semántica en el servidor mediante IA, habilitando modelado de instancias para dispositivos sin sensor LiDAR.
+
+    - [ ] Diseñar y exponer `POST /api/zones/reconstruct` en Fastify API para recibir `rawFeaturePoints` y metadatos de captura RGB desde el cliente iOS.
+    - [ ] Implementar el worker Python `services/recon-worker` con módulos integrados:
+      - Módulo C: ONNX Runtime Depth Anything V2 Small para estimación densa de profundidad a partir de `rawFeaturePoints`.
+      - Módulo D: YOLOv8n-seg para segmentación de zonas iluminadas dentro de la captura.
+      - Módulo E: Sparse TSDF Voxel Hashing Semántico con Marching Cubes para generar malla `.glb` y colocar instancias 3D.
+    - [ ] Definir el esquema Prisma `ReconstructionJob` y `ZoneDetectedInstance` en `schema.prisma` para persistir trabajos de reconstrucción y resultados de instancias.
+    - [ ] Configurar bucket MinIO `lidar-reconstructions` para almacenar mallas `.glb` resultantes y fotos de diagnóstico.
+    - [ ] Implementar el módulo de coordenadas cámara ARKit `.landscapeRight` ↔ pinhole/OpenCV ↔ mundo `Y-up` en el pipeline de transferencia.
+    - [ ] Desarrollar el visor 3D en `apps/web` con malla reconstruida, cajas delimitadoras 3D de instancias y polling en vivo en `/api/zones/:id/reconstruct/status`.
+    - [ ] Probar el extremo a extremo: captura RGB+VIO en iOS sin LiDAR -> subida multipart -> procesamiento worker IA -> visualización web con malla y cajas 3D.
+
+    **Criterio de validación:** Flujo completo verificado sintéticamente: envío de `rawFeaturePoints` desde cliente sin LiDAR, reconstrucción TSDF semántica en worker Python, persistencia en PostgreSQL/MinIO y visualización correcta en el visor web con malla y cajas delimitadoras alineadas a la convención Y-up.
+
+    ---

@@ -16,6 +16,7 @@ const REQUIRED_IOS_FILES = [
   "apps/ios/LidarMapper/Services/LocationHeadingManager.swift",
   "apps/ios/LidarMapper/Services/LidarScannerManager.swift",
   "apps/ios/LidarMapper/Services/ApiClient.swift",
+  "apps/ios/LidarMapper/Services/LowLightVisionCaptureManager.swift",
   "apps/ios/LidarMapper/Services/OfflineScanStore.swift",
   "apps/ios/LidarMapper/Views/ScannerView.swift",
   "apps/ios/LidarMapper/Views/ScanLibraryView.swift",
@@ -239,6 +240,69 @@ describe("iOS parity and free-signing conformance", () => {
     expect(dbGenerateIdx, "db:generate should appear before typecheck").toBeGreaterThan(-1);
     expect(typecheckIdx, "typecheck should appear in the file").toBeGreaterThan(-1);
     expect(dbGenerateIdx < typecheckIdx, "db:generate should come before typecheck").toBe(true);
+  });
+
+  it("LowLightVisionCaptureManager.swift contains required Swift symbols", () => {
+    const content = fs.readFileSync(
+      path.resolve(REPO_ROOT, "apps/ios/LidarMapper/Services/LowLightVisionCaptureManager.swift"),
+      "utf-8"
+    );
+    expect(content).toContain(".gravityAndHeading");
+    expect(content).toContain("setExposureModeCustom");
+    expect(content).toContain("torchMode");
+    expect(content).toContain("thermalState");
+  });
+
+  it("ApiClient.swift contains /api/zones/reconstruct and /reconstruction endpoints and preserves previous endpoints", () => {
+    const content = fs.readFileSync(
+      path.resolve(REPO_ROOT, "apps/ios/LidarMapper/Services/ApiClient.swift"),
+      "utf-8"
+    );
+    expect(content).toContain("/api/zones/reconstruct");
+    expect(content).toContain("/reconstruction");
+    expect(content).toContain("/api/health");
+    expect(content).toContain("/api/auth/login");
+    expect(content).toContain("/api/auth/me");
+    expect(content).toContain("/api/zones");
+  });
+
+  it("ScanModels.swift defines CaptureMode RGB_VIO_IOS and VisionCaptureManifestPayload", () => {
+    const content = fs.readFileSync(
+      path.resolve(REPO_ROOT, "apps/ios/LidarMapper/Models/ScanModels.swift"),
+      "utf-8"
+    );
+    expect(content).toContain("CaptureMode");
+    expect(content).toContain("RGB_VIO_IOS");
+    expect(content).toContain("VisionCaptureManifestPayload");
+  });
+
+  it("no Swift stored property uses = Self. in apps/ios/LidarMapper", () => {
+    const repoRoot = path.resolve(REPO_ROOT, "apps/ios/LidarMapper");
+    const swiftFiles: string[] = [];
+
+    function collectFiles(dir: string) {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          collectFiles(fullPath);
+        } else if (entry.name.endsWith(".swift")) {
+          swiftFiles.push(fullPath);
+        }
+      }
+    }
+
+    collectFiles(repoRoot);
+
+    const propertyUseSelfRegex = /^\s*(?:@\w+\s+)*(?:private\s+|fileprivate\s+|internal\s+|public\s+)?(?:var|let)\s+[^=\n]*=\s*Self\./m;
+
+    for (const filePath of swiftFiles) {
+      const content = fs.readFileSync(filePath, "utf-8");
+      const lines = content.split("\n");
+      for (const line of lines) {
+        expect(propertyUseSelfRegex.test(line), `Found = Self. in stored property in ${filePath}`).toBe(false);
+      }
+    }
   });
 
 });
