@@ -162,7 +162,7 @@ describe("iOS parity and free-signing conformance", () => {
     expect(content).toContain("NSLocationWhenInUseUsageDescription");
     expect(content).toContain("NSLocalNetworkUsageDescription");
     expect(content).toContain("NSAllowsArbitraryLoads");
-    expect(content).toContain("NSAllowsLocalNetworking");
+    expect(content).not.toContain("NSAllowsLocalNetworking"); // iOS 10+: NSAllowsLocalNetworking disables NSAllowsArbitraryLoads, blocks Tailscale HTTP (100.64.0.0/10)
     for (const banned of [
       "aps-environment",
       "ICLOUD_SERVICES",
