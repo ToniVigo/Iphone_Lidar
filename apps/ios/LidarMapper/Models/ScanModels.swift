@@ -81,7 +81,7 @@ struct UploadedZoneResponse: Codable, Sendable {
 
 // MARK: - Capture / Reconstruction DTOs
 
-enum CaptureMode: String, Codable {
+enum CaptureMode: String, Codable, Equatable, Hashable, Sendable {
     case lidar = "LIDAR_IOS"
     case lowLightVision = "RGB_VIO_IOS"
 }

@@ -51,7 +51,8 @@ struct ScannerView: View {
     @State private var scanName = ""
     @State private var scanDescription = ""
     @State private var isSaving = false
-    @State private var captureMode: CaptureMode = LidarScannerManager.isLidarSupported ? .lidar : .lowLightVision
+    @State private var captureMode: CaptureMode = .lidar
+    @State private var didSelectInitialMode: Bool = false
     
     // Estado para errores
     @State private var showSaveAlert = false
@@ -208,6 +209,14 @@ struct ScannerView: View {
                 }
             }
         )
+        .onAppear {
+            if !didSelectInitialMode {
+                didSelectInitialMode = true
+                if !LidarScannerManager.isLidarSupported {
+                    captureMode = .lowLightVision
+                }
+            }
+        }
         .onChange(of: captureMode) { nextMode in
             if nextMode == .lidar {
                 visionCaptureManager.pauseCapture()
